@@ -4,23 +4,20 @@ High-fidelity 6-DoF SE(3) **pre-capture** of a fast-tumbling non-cooperative tar
 per axis; target 225 kg box, spin 2.1-2.7 deg/s, unknown inertia; 500 km / 45 deg orbit, RK45 truth with central
 gravity and J2, 0.1 s control).
 
-**Method (round 2, `docs/final_method/ROUND2.md`):** ECC with RWG. SAC gives a 2-D stage intent every 16 s in the
-target's spin frame (closing speed, along-sweep speed; latitude regulated onto the port's sweep cone); a stage planner and
-a far-field tracking law fly it. The coordination keeps the intent when its own mode prediction reaches an entry,
-otherwise flies the critical opportunity of least change (nearest grid intent at a last-chance window, else the direct
-entry at the last usable pass); the frozen planners and MPC fly entry, descent and capture. Standard SAC (actor and
-critics read the same 17-value observation; the first draft's critic inputs z are removed, DEAD_ENDS D46); single
-time-limited task (deadline U(140, 200) s, 3.0 m/s); training potential = opportunity-reachability potential.
-Configurations `ECC` (or `ECC_FINE`, the fine opportunity lattice, if the short check of `FORMAL.md` section 8
-passes), `ECC_NO_CORE`, `SAC_MPC`, `TD3_MPC`; RWG checks: evaluation switch `rigid_entry`, fixed-intent pair
-`c_10_0` / `b_10`. The feedback-development candidate `ECC_FB` was not adopted (DEAD_ENDS D47; code at science `b47eb660`).
+**Method (round 3, `docs/final_method/ROUND3.md`):** RWG gives the 2-D stage intent every 16 s in the target's spin frame
+(closing speed, along-sweep speed; latitude regulated onto the sweep cone); planners and MPC fly it (round-2 executor,
+fixed re-timing {2, 4, 8} s). ECC = `ECC_V4F`: keep the proposal when its own mode prediction reaches an entry; at the last
+window before the deadline (next pass within 48 s, no later pass before it) replace it by the direct entry if plannable,
+else by the nearest realizable 3x3 grid intent; every replacement costs 2.0 in the training reward (intervention
+feedback); standard SAC on the 17-value observation, replay stores the proposal. Paper points: ECC (coordination with
+execution-consistent learning), RWG (with entry and re-timing as its execution part), systematic 6-DOF validation incl.
+spin / nutation robustness. Rejected in round 3: window-bounded re-timing, best-aligned entry order, entry-parameter
+tweaks (ROUND3.md 1-3). Formal round 3: ECC_V4F, SAC_MPC, TD3_MPC (10k decisions, 3 new seeds), MPC; no core-removal group.
 
-**State (2026-11-19):** first draft done (`evidence/PAPER_READOUT/`, paper `docs/paper/latex/`, ECC_LE 251/288; that
-code is science `72a8d41`). Round 2: repository cleaned, method consolidated, potential implemented and adopted
-without a separate check (user 2026-11-20); feedback-development round done (ECC_FB = ECC, not adopted); next the
-formal round (`docs/final_method/FORMAL.md`, collab RUN_R2_FORMAL: seeds 30-32, 6000 decisions, openings
-301000-301191; readout `experiments/formal_r2_readout.py`; delivery `pack --root local --root cloud`). History: `docs/HISTORY.md`; refuted directions:
-`docs/DEAD_ENDS.md`; live state: collab `PROJECT_STATE.md` (wins over anything here).
+**State (2026-11-29):** paper draft V3 on round-2 data (`evidence/R2_FORMAL`, `evidence/R2_ASSETS`, paper `docs/paper/latex/`);
+round-3 development done (dev rounds A-C, diagnostics D1-D4; evidence archived at science `d2b021ce`); next the round-3
+formal run. First-draft code: science `72a8d41`. History: `docs/HISTORY.md`; refuted directions: `docs/DEAD_ENDS.md`;
+archived paths: `docs/archive/PATH_MAP_*.csv`; live state: collab `PROJECT_STATE.md` (wins over anything here).
 
 ## Start here
 
@@ -91,7 +88,6 @@ formal round (`docs/final_method/FORMAL.md`, collab RUN_R2_FORMAL: seeds 30-32, 
 | Tests | `python -B -m pytest -q` (judge by the exit code) |
 | Train / evaluate / screen / trajectories / completeness / resolve | `python -B -m experiments.final {train,eval,screen,traj,check,resolve}` (`docs/engineering/REPRODUCE.md`) |
 | Learning curves | TensorBoard logs `<run>/tb` written by every training run |
-| First-draft paper data | `python -B -m experiments.paper_readout` (reads `evidence/FORMAL/`; template of the round-2 readout) |
 
 ## Artifacts
 

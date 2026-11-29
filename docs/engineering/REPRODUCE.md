@@ -42,7 +42,7 @@ python -B -m experiments.r2_dev_readout --root ROOT --output ROOT/READOUT       
 
 冒烟（不用任何登记种子）：`train --stage dev --config ECC --seed 7 --smoke-steps 40 --workers 1 --output ...`，`eval --openings 294300-294301`。
 
-第一稿（第一轮）的命令与读出脚本在科学提交 `72a8d41`；论文第一稿数据仍可由 `python -B -m experiments.paper_readout --output evidence/PAPER_READOUT` 从 `evidence/FORMAL/` 重新生成。
+第一稿（第一轮）的命令、读出脚本与证据在科学提交 `72a8d41` / `d2b021ce`（2026-11-29 移出工作树，见 `docs/archive/PATH_MAP_20261129.csv`）。
 
 **可复现性：** 评估确定、逐回合串行（并行只在回合之间）。训练用异步采集：单进程逐位可复现；多进程时转移到达顺序取决于各进程快慢（`finished.json` 的 `worker_order`），种子相同的两次多进程训练不保证逐位相同。同一提交在不同机器上可能有末位差异，跨机器比较判定而不比较比特。
 
