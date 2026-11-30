@@ -14,9 +14,9 @@ execution-consistent learning), RWG (with entry and re-timing as its execution p
 spin / nutation robustness. Rejected in round 3: window-bounded re-timing, best-aligned entry order, entry-parameter
 tweaks (ROUND3.md 1-3). Formal round 3: ECC_V4F, SAC_MPC, TD3_MPC (10k decisions, 3 new seeds), MPC; no core-removal group.
 
-**State (2026-11-29):** paper draft V3 on round-2 data (`evidence/R2_FORMAL`, `evidence/R2_ASSETS`, paper `docs/paper/latex/`);
-round-3 development done (dev rounds A-C, diagnostics D1-D4; evidence archived at science `d2b021ce`); next the round-3
-formal run. First-draft code: science `72a8d41`. History: `docs/HISTORY.md`; refuted directions: `docs/DEAD_ENDS.md`;
+**State (2026-11-30):** round-3 formal done (`evidence/R3_FORMAL`, science `3e1d3aa2`); facts rewritten for it; paper `docs/paper/latex/` (draft V3 on round-2 data, to be revised);
+round-3 development evidence archived at `d2b021ce`, round-2 evidence at `078389b7`; next the paper revision on round-3
+data. First-draft code: science `72a8d41`. History: `docs/HISTORY.md`; refuted directions: `docs/DEAD_ENDS.md`;
 archived paths: `docs/archive/PATH_MAP_*.csv`; live state: collab `PROJECT_STATE.md` (wins over anything here).
 
 ## Start here
