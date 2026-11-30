@@ -27,7 +27,7 @@ def test_registered_configurations_match_the_spec():
     fo = final.stage_of('formal')
     assert fo['steps'] == 6000 and fo['seeds'] == [30, 31, 32] and fo['trained'] == ['ECC', 'SAC_MPC', 'ECC_NO_CORE', 'TD3_MPC']
     assert final.block(fo['eval_openings']) == list(range(301000, 301192)) and fo['fixed'] == ['pure', 'c_10_0', 'b_10']
-    assert fo['eval_switches'] == ['rigid_entry'] and reg['eval_switches']['rigid_entry']['applies_to'] == ['ECC', 'ECC_FINE']
+    assert fo['eval_switches'] == ['rigid_entry'] and reg['eval_switches']['rigid_entry']['applies_to'] == ['ECC', 'ECC_FINE', 'ECC_V4F']
     assert fo['variants'] == {'ECC': ['ECC', 'ECC_FINE']} and dev['eval_switches'] == ['extended_lattice']
 
 

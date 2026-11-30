@@ -157,7 +157,8 @@
    "display": "ECC with rigid entry commitment (no entry re-timing)",
    "applies_to": [
     "ECC",
-    "ECC_FINE"
+    "ECC_FINE",
+    "ECC_V4F"
    ],
    "env": {
     "window": false
@@ -178,7 +179,8 @@
    "display": "target spin U(1.5, 2.1) deg/s (formal U(2.1, 2.7))",
    "applies_to": [
     "ECC",
-    "SAC_MPC"
+    "SAC_MPC",
+    "ECC_V4F"
    ],
    "env": {
     "tumble_rate_deg_s": [
@@ -192,7 +194,8 @@
    "display": "target spin U(2.7, 3.3) deg/s (formal U(2.1, 2.7))",
    "applies_to": [
     "ECC",
-    "SAC_MPC"
+    "SAC_MPC",
+    "ECC_V4F"
    ],
    "env": {
     "tumble_rate_deg_s": [
@@ -220,7 +223,8 @@
    "display": "spin axis 20-40 deg from body z (formal 10-20 deg): stronger nutation",
    "applies_to": [
     "ECC",
-    "SAC_MPC"
+    "SAC_MPC",
+    "ECC_V4F"
    ],
    "env": {
     "tumble_offset_deg": [
@@ -645,6 +649,39 @@
      "dev_hs"
     ],
     "authorised_by": "docs/final_method/ROUND3.md section 4 (dev C check; V3B / SAC_MPC results reused from dev3 / diag3c)"
+   },
+   "formal3": {
+    "steps": 6000,
+    "seeds": [
+     50,
+     51,
+     52
+    ],
+    "eval_openings": "302000-302191",
+    "trained": [
+     "ECC",
+     "SAC_MPC",
+     "TD3_MPC"
+    ],
+    "variants": {
+     "ECC": [
+      "ECC_V4F"
+     ]
+    },
+    "fixed": [
+     "pure",
+     "c_10_0",
+     "b_10"
+    ],
+    "eval_switches": [
+     "rigid_entry",
+     "gen_spin_low",
+     "gen_spin_high",
+     "gen_nutation"
+    ],
+    "readout": "formal",
+    "fine_cases": true,
+    "authorised_by": "docs/final_method/ROUND3.md section 5 (round-3 formal run; collab RUN_R3_FORMAL)"
    }
   }
  }

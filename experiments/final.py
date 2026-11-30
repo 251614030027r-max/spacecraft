@@ -479,7 +479,7 @@ def _result_md(stage: str, table: list[dict], extra: list[str], resolved: dict, 
     return '\n'.join(lines)
 
 
-def _case_commands(root, cases: dict, slots: dict) -> list[str]:
+def _case_commands(root, cases: dict, slots: dict, fine: bool = False) -> list[str]:
     """``traj`` commands for the pre-registered case openings (FORMAL.md section 3), one per model, run on the machine
     that holds the model (its result root is named in the comment)."""
     R = Roots(root); s = cases['seed']
@@ -491,7 +491,8 @@ def _case_commands(root, cases: dict, slots: dict) -> list[str]:
         run = R.find('B', f'TRAIN_{slots.get(name, name)}_s{s}')
         where = R.rel(run).split('/')[0] if len(R.roots) > 1 else str(R.roots[0])
         out.append(f'# on the machine of {where} (model {run.name}; use that machine\'s path to the run directory)')
-        out.append(f'python -B -m experiments.final traj --entry {name}={run} --openings {",".join(map(str, ops))} --output <OUT>/traj')
+        out.append(f'python -B -m experiments.final traj --entry {name}={run} --openings {",".join(map(str, ops))} --output <OUT>/traj'
+                   + (' --fine' if fine else ''))
     return out
 
 
@@ -512,12 +513,12 @@ def pack(stage: str, root, out: Path) -> dict:
     resolved = resolve(stage, R)
     (out / 'REGISTRY_RESOLVED.json').write_text(json.dumps(resolved, indent=1, ensure_ascii=False), encoding='utf-8')
     extra, verdict = [], None
-    if stage == 'formal':
+    if stage == 'formal' or stage_of(stage).get('readout') == 'formal':
         from experiments import formal_r2_readout as FR
         readout = FR.write_all(R, out, stage)
         table = [{'arm': a, 'seed': s, 'config': readout['slots'].get(a, a), **v} for a, o in readout['outcomes'].items()
                  for s, v in o['per_seed'].items()]
-        cmds = _case_commands(R, readout['cases'], readout['slots'])
+        cmds = _case_commands(R, readout['cases'], readout['slots'], fine=bool(stage_of(stage).get('fine_cases')))
         (out / 'CASE_COMMANDS.txt').write_text('\n'.join(cmds) + '\n', encoding='utf-8')
         cap = readout['paired'].get('ECC vs SAC_MPC', {}).get('capture')
         if cap:

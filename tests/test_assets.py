@@ -20,7 +20,7 @@ def test_assets_stage_reuses_the_formal_models_and_openings():
     assert set(final.block(fm['eval_openings'])) & final._forbidden_eval('dev')      # other stages still keep it out
     reg = final.registry()
     for sw in st['eval_switches']:
-        assert set(reg['eval_switches'][sw]['applies_to']) == {'ECC', 'SAC_MPC'}
+        assert {'ECC', 'SAC_MPC'} <= set(reg['eval_switches'][sw]['applies_to']) <= {'ECC', 'SAC_MPC', 'ECC_V4F'}   # + round 3
     a = Namespace(openings=None, stage='assets')
     assert final.checked_openings(a, st, smoke=False) == final.block(fm['eval_openings'])
 

@@ -29,7 +29,11 @@ RNG_SEED = 20261121
 FIXED_SEED = 'fixed'
 #: FORMAL.md section 2: (a, b) paired comparisons, in reporting order
 COMPARISONS = [('ECC', 'SAC_MPC'), ('ECC', 'TD3_MPC'), ('ECC', 'pure'), ('ECC', 'ECC_NO_CORE'), ('ECC_NO_CORE', 'SAC_MPC'),
-               ('ECC', 'ECC+rigid_entry'), ('c_10_0', 'b_10')]
+               ('ECC', 'ECC+rigid_entry'), ('c_10_0', 'b_10'),
+               # round-3 formal (ROUND3.md section 5): robustness conditions, ECC against SAC-MPC on the same models' switch
+               *[(f'ECC+{c}', f'SAC_MPC+{c}') for c in ('gen_spin_low', 'gen_spin_high', 'gen_nutation')]]
+#: ROUND3.md section 5: the spin curve, 0.3 deg/s bins over the formal range and the two spin switches
+SPIN_BINS = [round(1.5 + 0.3 * i, 1) for i in range(7)]
 DEADLINE_BINS = [(140.0, 155.0), (155.0, 170.0), (170.0, 185.0), (185.0, 200.0001)]
 KINDS = ('keep', 'correct', 'launch', 'none')
 
@@ -188,7 +192,7 @@ def coordination_usage(rows) -> list[dict]:
 
 
 def stratified(rows, ops) -> list[dict]:
-    spins = sorted({r['spin_deg_s'] for r in rows.values() if r['spin_deg_s'] is not None})
+    spins = sorted({r['spin_deg_s'] for k, r in rows.items() if r['spin_deg_s'] is not None and 'gen_' not in k[0]})
     edges = list(np.quantile(spins, [1 / 3, 2 / 3])) if spins else []
     out = []
     for arm in arms_of(rows):
@@ -208,6 +212,25 @@ def stratified(rows, ops) -> list[dict]:
     return out
 
 
+def spin_curve(rows) -> list[dict]:
+    """Capture rate of ECC and SAC_MPC per spin bin, the formal condition and the spin switches pooled."""
+    out = []
+    for m in ('ECC', 'SAC_MPC'):
+        x = [r for k, r in rows.items() if k[0] in (m, f'{m}+gen_spin_low', f'{m}+gen_spin_high') and r['spin_deg_s'] is not None]
+        for lo, hi in zip(SPIN_BINS[:-1], SPIN_BINS[1:]):
+            y = [r for r in x if lo <= r['spin_deg_s'] < hi + (1e-9 if hi == SPIN_BINS[-1] else 0.0)]
+            if y:
+                out.append({'method': m, 'spin_lo': lo, 'spin_hi': hi, 'n': len(y), 'captures': sum(r['event'] == 'success' for r in y),
+                            'capture_rate': sum(r['event'] == 'success' for r in y) / len(y)})
+    return out
+
+
+def episodes_long(rows) -> list[dict]:
+    return [{'arm': a, 'seed': s, 'opening': o, 'event': r['event'], 'return': r['return'], 'time_s': r['time_s'],
+             'delta_v': r['delta_v'], 'deadline_s': r['deadline_s'], 'spin_deg_s': r['spin_deg_s'],
+             'corrections': r['corrections'], 'long_entries': r['long_entries']} for (a, s, o), r in sorted(rows.items())]
+
+
 def compute(rows) -> list[dict]:
     out = []
     for arm in arms_of(rows):
@@ -223,18 +246,20 @@ def safety(rows) -> list[dict]:
             for k, r in sorted(rows.items()) if r['event'] == 'unsafe']
 
 
-def cases(rows, seed: str) -> dict:
+def cases(rows, seed: str, replacements: bool = False) -> dict:
     """FORMAL.md section 3: A = ECC captures without any correction and SAC-MPC captures; B = ECC captures with at least
-    one correction and SAC-MPC times out; the smallest opening of each."""
+    one correction and SAC-MPC times out; the smallest opening of each. ``replacements`` (round-3 formal, ROUND3.md 5.3):
+    a correction or a direct-entry launch counts as the coordination's intervention."""
     ops = sorted(k[2] for k in rows if k[0] == 'ECC' and k[1] == seed)
     a = b = None
     for o in ops:
         e, s = rows.get(('ECC', seed, o)), rows.get(('SAC_MPC', seed, o))
         if e is None or s is None:
             continue
-        if a is None and e['event'] == 'success' and e['corrections'] == 0 and s['event'] == 'success':
+        n = e['corrections'] + (e['long_entries'] if replacements else 0)
+        if a is None and e['event'] == 'success' and n == 0 and s['event'] == 'success':
             a = o
-        if b is None and e['event'] == 'success' and e['corrections'] >= 1 and s['event'] == 'timeout':
+        if b is None and e['event'] == 'success' and n >= 1 and s['event'] == 'timeout':
             b = o
     return {'seed': int(seed), 'case_A_typical': a, 'case_B_correction': b}
 
@@ -274,7 +299,7 @@ def write_all(root, out: Path, stage: str = 'formal') -> dict:
     outcomes = {a: outcome(rows, a) for a in arms}
     comps = [c for c in COMPARISONS if c[0] in arms and c[1] in arms]
     pairs = {f'{a} vs {b}': {m: paired(rows, a, b, m) for m in ('capture', 'return', 'time_s', 'delta_v')} for a, b in comps}
-    case = cases(rows, str(stage_of(stage)['seeds'][0]))
+    case = cases(rows, str(stage_of(stage)['seeds'][0]), replacements=bool(stage_of(stage).get('fine_cases')))
     main = [{'arm': a, 'seed': s, **v} for a in arms for s, v in outcomes[a]['per_seed'].items()] + \
            [{'arm': a, 'seed': 'pooled', **outcomes[a]['pooled']} for a in arms]
     write_csv(out / 'MAIN_TABLE.csv', main)
@@ -288,8 +313,13 @@ def write_all(root, out: Path, stage: str = 'formal') -> dict:
     write_csv(out / 'COMPUTE.csv', compute(rows))
     (out / 'SAFETY.json').write_text(json.dumps(safety(rows), indent=1), encoding='utf-8')
     (out / 'CASES.json').write_text(json.dumps(case, indent=1), encoding='utf-8')
+    curve = None
+    if any('gen_' in a for a in arms):                 # round-3 formal: robustness switches present
+        curve = spin_curve(rows)
+        write_csv(out / 'SPIN_CURVE.csv', curve)
+        write_csv(out / 'EPISODES_LONG.csv', episodes_long(rows))
     readout = {'stage': stage, 'openings': f'{ops[0]}-{ops[-1]}', 'slots': slots, 'missing_or_error': missing,
-               'outcomes': outcomes, 'paired': pairs, 'cases': case}
+               'outcomes': outcomes, 'paired': pairs, 'cases': case, **({'spin_curve': curve} if curve is not None else {})}
     (out / 'READOUT.json').write_text(json.dumps(readout, indent=1), encoding='utf-8')
     return readout
 
