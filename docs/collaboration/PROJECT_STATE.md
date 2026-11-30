@@ -44,6 +44,7 @@
 
 | 状态 | 执行书 |
 |---|---|
+| 等开场指令 | [RUN_R3_FORMAL](upper/run_orders/RUN_R3_FORMAL.md)：第三轮正式实验（论文最终数据；`ROUND3.md` 第 5 节；科学 `3e1d3aa2`） |
 | 等开场指令 | [RUN_LOCAL_ASSETS](upper/run_orders/RUN_LOCAL_ASSETS.md)：本机与云端资产整理（科学分支已整理，`fe611154`） |
 | 已交付（`e1d9a59b`；判定 `ROUND3.md` 4.4：ECC = ECC_V4F） | [RUN_R3_DEV_C](upper/run_orders/RUN_R3_DEV_C.md)：第三轮开发轮 C（最后一轮：统一规则 + 固定重定时；`ROUND3.md` 第 4 节） |
 | 已交付（D3 `a4808636`；判定 `ROUND3.md` 3.4：V4、窗口重定时不采用；高自旋 V3B +26.0） | [RUN_R3_DEV_B](upper/run_orders/RUN_R3_DEV_B.md)：第三轮开发轮 B（方法 v4：窗口整合；`ROUND3.md` 第 3 节；本机） |
