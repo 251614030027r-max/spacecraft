@@ -35,7 +35,7 @@ bar = upper bound; tilde = transformed; Δ = increment only; upright subscripts 
 | ρ_m, ρ_m(t) (bold) | mouth radius (also planning keep-out radius), mouth point | III-A |
 | S, H, E, D (upright) | execution modes | III-A |
 | x, 𝒳 | decision state, its space | III-A |
-| P_E, b, r | macro-step kernel, executed object (intent or launch command), macro-step reward | III-A |
+| P_E, b, r | macro-step kernel, executed object (intent or direct entry), macro-step reward | III-A |
 | β, λ, δ, φ | sweep-cone half-angle, line-of-sight polar angle, latitude offset, phase | III-B |
 | e_r, e_pol, e_az | spin-adapted basis | III-B |
 | ψ, ψ̂(τ), ψ̄, φ_w | current and predicted port–line-of-sight angle, entry gate, window half-width | III-B |
@@ -47,17 +47,19 @@ bar = upper bound; tilde = transformed; Δ = increment only; upright subscripts 
 | L_f, w | terminal cost, propellant weight in Problem 2 | III-C |
 | v_in, n̂ | entry closing speed, predicted port direction | III-C |
 | 𝒯, τ_e, ρ_E | arrival times, entry arrival time, entry range | III-C |
-| f̄_0 | entry thrust bound (re-timing uses a larger bound, named in words) | III-C |
+| f̄_0 | entry thrust bound (re-timing uses a larger bound, Appendix B) | III-C |
 | u, q, q̃_n, q_ref, N_c, W, w_u, w_N, A, B, d_0, ū, h_n, ε (bold), w_ε, ε̄ | MPC input, state, tracking error, reference, horizon, state-scale weight, input and terminal weights, linear model and offset, bounds, linearized margins, slack, slack weight and bound | III-D |
 | t_k, k, j, 𝒥_k | decision instant/index, control-period index, periods of a macro step | IV-A |
 | o, R_s | observation (17 entries, policy and critics), spin-basis matrix | IV-A |
 | r_term, χ, G, γ | terminal reward, termination flag, return, per-decision discount | IV-A |
-| r̃, Φ, T_go, Φ̄, τ_m, κ̄, |·|_2π | shaped reward, opportunity-reachability potential (weight c_t), reachability time, cap, nominal closing time, phase-rate bound, wrapped angle | IV-A |
+| Φ, T_go, Φ̄, τ_m, κ̄, |·|_2π | potential (weight c_t), nominal time-to-go (App. B), cap, nominal closing time, phase-rate bound, wrapped angle | IV-A |
 | π_θ, Q_ζi, ζ_i^- | policy, critics, target-critic parameters | IV-C |
 | 𝓜, ε̂, τ̂, Δv̂ | mode prediction, predicted event indicator, event time, propellant | IV-B |
-| 𝒢, 𝒢_c, 𝒞, a* | candidate set, critical candidate set, coordination map, nearest critical candidate (corrected intent) | IV-B |
-| 𝒯_L, τ_L, launch(τ_L), 𝒳_lp | long-range arrival times, long-range arrival time, launch command, last-usable-pass states | IV-B |
-| P_C, 𝓑^π, Q^π_C, Υ | coordinated kernel, soft Bellman operator, its fixed point; Υ feedback law in Problem 1 (II-C) | IV-C |
-| α, Q_tg, 𝓛, ℬ, U | SAC temperature, critic target, losses, replay buffer, soft value | IV-C |
+| 𝒢, 𝒢_r, 𝒞, a* | grid intents, realizable grid intents, coordination map, nearest realizable grid intent | IV-B |
+| 𝒯_L, τ_L, entry(τ_L), 𝒳_lw | direct-entry arrival times, direct-entry arrival time, executed direct entry, last-window states | IV-B |
+| P_C, 𝓑^π, Q^π, Υ | coordinated kernel, soft Bellman operator, its fixed point; Υ feedback law in Problem 1 (II-C) | IV-C |
+| r̃, ι, c_I, U^π, V^π | training reward (shaping and intervention cost), replacement indicator, intervention cost, value of the executed object, soft state value | IV-C |
+| J, N_I, Π, π*_c, π*_0 | objective without intervention cost, discounted number of replacements, policy class, optimal policies with and without the cost | IV-C |
+| α, Q_tg, 𝓛, 𝒟 | SAC temperature, critic target, losses, replay buffer | IV-C |
 | ϑ_v | boresight–port view angle (Fig. 8) | V-C |
 | k_1, k_2, φ_r, c_w | auxiliary unit vectors, line-of-sight azimuth, cosine argument (proofs) | App |

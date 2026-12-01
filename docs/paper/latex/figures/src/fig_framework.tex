@@ -1,7 +1,7 @@
 \documentclass[border=1pt]{standalone}
 \input{preamble}
 \begin{document}
-% Hierarchical framework with execution-opportunity coordination (Section IV) and learning on the coordinated loop.
+% Hierarchical framework with execution-opportunity coordination (Section IV), intervention feedback, and learning on the coordinated loop.
 \begin{tikzpicture}[>=Stealth,font=\footnotesize,
   blk/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,fill=white},
   pol/.style={blk,fill=gray!6,text width=1.85cm,minimum height=1.1cm},
@@ -15,9 +15,9 @@
   \node[pol] (pi) at (0,0.5) {Policy\\$\pi_{\vect{\theta}}(\ba\,|\,\bo)$};
 
   % ---------------- coordination (Section IV-B)
-  \node[crd] (M) at (3.7,1.25) {Short-range opportunities\\$\Mpred(x,\bb),\ \bb\in\Gset\cup\{\ba\}$};
-  \node[crd] (L) at (3.7,-0.25) {Long-range entry $\tauL(x)$\\at the last usable pass};
-  \node[blk,draw=actcol,fill=actfill,very thick,text width=1.85cm,minimum height=2.3cm] (R) at (6.8,0.5) {Coordination\\map $\Cmap$};
+  \node[crd] (M) at (3.7,1.25) {Mode prediction\\$\Mpred(x,\bb),\ \bb\in\Gset\cup\{\ba\}$};
+  \node[crd] (L) at (3.7,-0.25) {Direct entry $\tauL(x)$\\at the last window};
+  \node[blk,draw=actcol,fill=actfill,very thick,text width=1.85cm,minimum height=2.3cm] (R) at (6.8,0.5) {Coordination\\map $\Cmap$\\[2pt]{\scriptsize last-window\\rule}};
   \draw[->,actcol] (M.east) -- (M.east -| R.west);
   \draw[->,actcol] (L.east) -- (L.east -| R.west);
   \node[lbl,gray!40!black] (cl) at (4.75,2.05) {execution-opportunity coordination};
@@ -25,7 +25,7 @@
 
   % ---------------- execution layer (RWG and controllers)
   \node[exe] (r1) at (11.7,2.0) {RWG stage goal\\and stage plan};
-  \node[exe] (r2) at (11.7,0.5) {Entry plan\\and re-timing};
+  \node[exe] (r2) at (11.7,0.5) {Entry plan\\and transfer};
   \node[exe] (r3) at (11.7,-0.8) {Tracking law and\\near-field MPC};
   \draw[->] (r1) -- node[lbl,left,align=right,xshift=-3pt,font=\scriptsize] {entry\\condition} (r2); \draw[->] (r2) -- (r3);
   \node[lbl,gray!40!black] (rl) at (11.7,2.75) {execution layer (Section III)};
@@ -37,7 +37,7 @@
   \draw[arr] (pi.east) -- node[lbl,above,pos=0.45] {$\ba$} (pi.east -| crdbox.west);
   \coordinate (br) at ($(R.east)+(1.45,0)$);
   \draw[arr,actcol] (R.east) -- (br) |- node[lbl,left,pos=0.3] {intent} (r1.west);
-  \draw[arr,actcol] (br) -- node[lbl,below,pos=0.3] {launch} (r2.west);
+  \draw[arr,actcol] (br) -- node[lbl,below,pos=0.3] {entry} (r2.west);
   \node[lbl,actcol,anchor=south] at ($(crdbox.east |- R.east)!0.5!(br)$) {$\Cmap(x,\ba)$};
   \draw[arr] (exebox.east |- dyn) -- node[lbl,above] {wrench} (dyn);
   \coordinate (top) at ($(dyn.north)+(0,1.85)$);
@@ -46,7 +46,8 @@
   \draw[arr] (crdbox.north |- top) -- node[lbl,right,pos=0.45] {state $x$} (crdbox.north);
 
   % ---------------- learning (dashed)
-  \node[blk,fill=gray!6,text width=3.0cm,minimum height=0.85cm] (D) at (4.75,-2.2) {Replay buffer\\$(\bo,\ba,\rtil,\bo',\chi')$};
+  \node[blk,fill=gray!6,text width=3.3cm,minimum height=0.85cm] (D) at (5.15,-2.2) {Replay buffer\\$(\bo,\ba,\rtil,\bo',\chi')$};
+  \draw[trn,actcol] (R.south |- crdbox.south) -- node[lbl,right,align=left] {intervention\\feedback $\cI$} (R.south |- D.north);
   \node[blk,fill=gray!6,text width=1.85cm,minimum height=0.85cm] (Q) at (0,-2.2) {Critics\\$Q_{\vect{\zeta}_{i}}(\bo,\ba)$};
   \draw[trn] (dyn.south) |- node[lbl,above,pos=0.73] {$\rtil$ and successor of executing $\Cmap(x,\ba)$} (D.east);
   \draw[trn] ($(pi.east)+(0.45,0)$) |- node[lbl,above,pos=0.75] {proposal $\ba$} ($(D.west)+(0,0.2)$);
@@ -57,7 +58,7 @@
   \begin{scope}[shift={(2.8,-3.15)}]
     \draw[arr] (0,0) -- (0.55,0) node[lbl,right] {decision and execution};
     \draw[arr,actcol] (3.45,0) -- (4.0,0) node[lbl,right,text=black] {coordination};
-    \draw[trn] (6.0,0) -- (6.55,0) node[lbl,right] {learning updates (training only)};
+    \draw[trn] (6.0,0) -- (6.55,0) node[lbl,right] {learning and feedback (training only)};
   \end{scope}
 \end{tikzpicture}
 \end{document}

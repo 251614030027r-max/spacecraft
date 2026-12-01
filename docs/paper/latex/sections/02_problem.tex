@@ -103,8 +103,9 @@ measures, in spin periods, the time that remains after the next pass (Fig.~\ref{
 \begin{figure}[t]
 \centering
 \includegraphics{figures/fig_timeline.pdf}
-\caption{Opportunity structure of Problem~1. Passes of the port recur with the spin period $\Ts$; the entry must arrive by $\te=\Td-\Tr$, and the hatched interval is the reserve $\Tr$ for the terminal descent. The nominal margin $\eta$ in \eqref{eq:eta} counts the spin periods between the next pass center and $\te$; in the case shown, $0\le\eta<1$ and the next pass is the last usable one.}
+\caption{Opportunity structure of Problem~1. Passes of the port recur with the spin period $\Ts$; the entry must arrive by $\te=\Td-\Tr$, and the hatched interval is the reserve $\Tr$ for the terminal descent. The nominal margin $\eta$ in \eqref{eq:eta} counts the spin periods between the next pass center and $\te$; in the case shown, $0\le\eta<1$ and the next pass is the last one before $\te$.}
 \label{fig:timeline}
 \end{figure}
 
-Two difficulties follow from this structure. 1)~The usability of a pass and its time $\taup$ depend on where the line of sight of the chaser lies relative to the sweep of the port, and a missed pass costs about $\Ts$. 2)~For $\eta<1$, the task is decided by whether the current or the next pass is converted into an entry; this conversion is resolved by the execution layer within seconds, whereas the decisions that set up the encounter precede the pass by several decision intervals. Section~\ref{sec:framework} addresses the first difficulty with a hierarchical framework and RWG, and Section~\ref{sec:ecc} the second with ECC.
+Problem~1 thus poses two difficulties. 1)~\textit{Geometric and temporal use of the dynamic window:} the usability of a pass and its time $\taup$ depend on where the line of sight of the chaser lies relative to the sweep of the port, and a missed pass costs about $\Ts$. 2)~\textit{Mismatch between long-term intents and execution events:} for $\eta<1$, the task is decided by whether the next pass is converted into an entry. This conversion is resolved by the planners and gates of the execution layer within seconds, whereas the intents that set up the encounter precede the pass by several decisions. Section~\ref{sec:framework} addresses the first difficulty with RWG, and Section~\ref{sec:ecc} the second with ECC.
+

@@ -16,38 +16,38 @@
   legend style={at={(0.5,1.02)},anchor=south,legend columns=4,column sep=2pt,font=\scriptsize},
   legend image code/.code={\fill[#1] (0cm,-0.08cm) rectangle (0.2cm,0.1cm);},
   nodes near coords style={font=\scriptsize}]
-\addplot[fill=oCap,draw=oCap!70!black] table[x=x,y=cap]{data/r2_outcomes.dat}; \addlegendentry{capture}
-\addplot[fill=oTime,draw=gray] table[x=x,y=to]{data/r2_outcomes.dat}; \addlegendentry{timeout}
-\addplot[fill=oUns,draw=oUns!70!black] table[x=x,y=unsafe]{data/r2_outcomes.dat}; \addlegendentry{unsafe}
-\addplot[fill=oFuel,draw=oFuel!70!black] table[x=x,y=fuel]{data/r2_outcomes.dat}; \addlegendentry{fuel}
+\addplot[fill=oCap,draw=oCap!70!black] table[x=x,y=cap]{data/r3_outcomes.dat}; \addlegendentry{capture}
+\addplot[fill=oTime,draw=gray] table[x=x,y=to]{data/r3_outcomes.dat}; \addlegendentry{timeout}
+\addplot[fill=oUns,draw=oUns!70!black] table[x=x,y=unsafe]{data/r3_outcomes.dat}; \addlegendentry{unsafe}
+\addplot[fill=oFuel,draw=oFuel!70!black] table[x=x,y=fuel]{data/r3_outcomes.dat}; \addlegendentry{fuel}
 \end{axis}
 \begin{axis}[boxpanel,at={(a.south west)},anchor=south west,ymin=0,ymax=112,axis lines=none,xtick=\empty,ytick=\empty]
-\addplot[only marks,mark=*,mark size=1.1pt,black,mark options={fill=white}] table[x=x,y=rate]{data/r2_seedrate.dat};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:0,100.5) {1 unsafe};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:2,100.5) {2 unsafe};
-\node[font=\scriptsize,white] at (axis cs:0,42) {85.4};
-\node[font=\scriptsize,white] at (axis cs:1,36.9) {73.8};
-\node[font=\scriptsize,white] at (axis cs:2,31.9) {63.9};
-\node[font=\scriptsize,white] at (axis cs:3,22.1) {44.3};
+\addplot[only marks,mark=*,mark size=1.1pt,black,mark options={fill=white}] table[x=x,y=rate]{data/r3_seedrate.dat};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:1,100.5) {3 unsafe};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:2,100.5) {1 unsafe};
+\node[font=\scriptsize,white] at (axis cs:0,45) {90.3};
+\node[font=\scriptsize,white] at (axis cs:1,34.6) {69.3};
+\node[font=\scriptsize,white] at (axis cs:2,36.3) {72.6};
+\node[font=\scriptsize,white] at (axis cs:3,22.7) {45.3};
 \end{axis}
 \node[font=\footnotesize] at ($(a.south)+(0,-0.98cm)$) {(a)};
 % ---------------- (b) completion time
 \begin{axis}[boxpanel,name=b,at={($(a.south east)+(1.45cm,0)$)},anchor=south west,ymin=40,ymax=210,ytick={75,100,125,150,175,200},ylabel={Completion time (s)}]
-\input{data/r2_box_time}
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:0,42) {492};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:1,42) {425};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:2,42) {368};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:3,42) {85};
+\input{data/r3_box_time}
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:0,42) {520};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:1,42) {399};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:2,42) {418};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:3,42) {87};
 \end{axis}
 \node[font=\footnotesize] at ($(b.south)+(0,-0.98cm)$) {(b)};
 % ---------------- (c) velocity increment
 \begin{axis}[boxpanel,name=c,at={($(b.south east)+(1.35cm,0)$)},anchor=south west,ymin=0.1,ymax=3.2,ytick={0.5,1,1.5,2,2.5,3},ylabel={$\Delta v$ (m/s)},
   yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=1}]
-\input{data/r2_box_dv}
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:0,0.12) {492};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:1,0.12) {425};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:2,0.12) {368};
-\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:3,0.12) {85};
+\input{data/r3_box_dv}
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:0,0.12) {520};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:1,0.12) {399};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:2,0.12) {418};
+\node[font=\scriptsize,anchor=south,inner sep=1pt] at (axis cs:3,0.12) {87};
 \end{axis}
 \node[font=\footnotesize] at ($(c.south)+(0,-0.98cm)$) {(c)};
 \end{tikzpicture}

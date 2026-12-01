@@ -12,13 +12,16 @@
 
 (iii)~With $\rho$, $\lambda$, and $v_{\mathrm{az}}=v_{\mathrm{sw}}$ constant, item~(i) gives $\dot\varphi=-\Omega(1+\kappa)$. Because $\lambda$ and $\beta$ are constant, the predicted port--line-of-sight angle obeys \eqref{eq:theta} with $\Omega\tau$ replaced by $\Omega(1+\kappa)\tau$, and Lemma~\ref{lem:window} applies with the rate $\Omega(1+\kappa)>0$. \hfill$\square$
 
-\section{ECC WITHOUT CRITICAL-WINDOW CORRECTION}\label{app:nocorr}
+\section{POTENTIAL AND ADDITIONAL PARAMETERS}\label{app:params}
 
-A variant of ECC that keeps a proposal reaching an event by itself and launches the long-range entry at the last usable pass, but never corrects an intent, was trained from zero with three seeds and evaluated on the same test tasks. It captures $505$ of $576$ tasks ($87.7\%$) against $492$ ($85.4\%$) for ECC, a paired difference of $-2.3$~pp $[-4.2,-0.3]$ for ECC, with the two groups of policies trained separately. Both forms of coordination improve clearly on SAC--MPC without coordination ($425$ captures).
-
-\section{ADDITIONAL PARAMETERS}\label{app:params}
-
-Table~\ref{tab:params2} lists the parameters of the execution layer and of training that complement Table~\ref{tab:params}.
+The time-to-go in \eqref{eq:potential} is the earliest nominal arrival at the mouth point that the two levers of RWG can reach,
+\begin{equation}\label{eq:tgo}
+\begin{aligned}
+T_{\mathrm{go}}(x)=\min\Bigl\{&\tau\ge\tau_{\mathrm{m}}(x):\ t+\tau\le\te,\\
+&\min_{|\kappa|\le\bar\kappa}\bigl|\varphi-(1+\kappa)\Omega\tau\bigr|_{2\pi}\le\varphi_{\mathrm{w}}^{\beta}\Bigr\},
+\end{aligned}
+\end{equation}
+where $\tau_{\mathrm{m}}(x)$ is the nominal time to close to the entry range $\rho_{\mathrm{E}}$ at the largest stage speed admitted by the braking envelope, while the latitude law \eqref{eq:vlat} brings $|\dlat|$ within $\psig$, plus the shortest entry arrival time; $|\cdot|_{2\pi}$ wraps an angle to $[0,\pi]$, $\varphi_{\mathrm{w}}^{\beta}$ is the half-width \eqref{eq:halfwidth} on the sweep cone ($\lambda=\beta$), and $\bar\kappa=v_{\mathrm{a}}/(\Omega\rho\sin\beta)$ bounds the phase-rate ratio of Proposition~\ref{prop:rwg}(iii). If the set is empty, $\Phi=-\bar\Phi$. Table~\ref{tab:params2} lists the parameters of the execution layer and of training that complement Table~\ref{tab:params}.
 
 \begin{table}[h]
 \caption{Execution-Layer and Training Parameters}
@@ -34,7 +37,9 @@ $\bpport$; $\bpcap$; $\bnp$ (in $\FT$) & $[-1.5,0,0]^{\T}$ m; $[-3,0,0]^{\T}$ m;
 Chaser inertia & $\approx\diag(20.3,19.9,23.7)$ kg$\cdot$m$^{2}$\\
 Mouth point $\rhom$; inward speed; $v_{\mathrm{mg},\min}$ & $6.3$ m; $0.02$ m/s; $0.02$ m/s\\
 Hold deviation; near-field range; descent range & $3$ m; $7.5$ m; $7$ m\\
-Entry re-plan deviation; re-timing delays & $1$ m; $\{2,4,8\}$ s\\
+Entry re-plan deviation & $1$ m\\
+Re-timing delays ($\bar f_{0}$; $1.9$ N) & $\{2,4,8\}$ s; $\{0,2,4,8\}$ s\\
+Direct-entry arrivals $\TsetL$ & $20$:$10$:$120$, $140$:$20$:$220$ s\\
 Planning intervals $N$: stage; entry & $16$; $30$\\
 Stage-plan weights (position, velocity; $w$) & $10$, $200$; $0.1$\\
 Range penalty above $20$ m; SCP iterations & $0.01$; $4$\\
