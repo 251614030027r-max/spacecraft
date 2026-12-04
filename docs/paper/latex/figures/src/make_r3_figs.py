@@ -103,7 +103,7 @@ Iv = on_grid(sub, 'interv')
 # 2. Each run is interpolated linearly onto a common grid of decisions covered by every run (no extrapolation).
 # 3. (a) Line: mean over the three runs; band: minimum to maximum over the runs.
 # 4. (b) ECC only: replacements per training task (grid-intent replacements plus direct entries) over the same window; thin lines are the three runs on their own logged span, the thick line their mean on the common grid.
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(COLW - 0.08, 2.85), sharex=True, gridspec_kw={'height_ratios': [1.35, 1], 'hspace': 0.12})
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(COLW - 0.2, 2.55), sharex=True, gridspec_kw={'height_ratios': [1.35, 1], 'hspace': 0.12})
 for k in ('SAC', 'TD3', 'ECC'):
     sub_ = tc[tc.config == cfg[k]]; Y = on_grid(sub_, 'capture_rate') * 100
     ax1.fill_between(GRID, Y.min(0), Y.max(0), color=MC[k], alpha=0.10 if k != 'ECC' else 0.18, lw=0)
@@ -119,7 +119,7 @@ ax2.set_xlim(0, 6000); ax2.set_xticks([0, 2000, 4000, 6000]); ax2.set_xlabel('De
 ax2.legend([Line2D([], [], color=MC['ECC'], lw=0.6, alpha=0.6), Line2D([], [], color=MC['ECC'], lw=1.4)], ['ECC, single run', 'ECC, mean of runs'],
            loc='lower right', ncol=2, frameon=False, columnspacing=1.0)
 for ax, l in ((ax1, 'a'), (ax2, 'b')):
-    ax.text(-0.17, 1.0, f'({l})', transform=ax.transAxes, ha='left', va='top', fontsize=8)
+    ax.text(-0.27, 1.04, f'({l})', transform=ax.transAxes, ha='left', va='top', fontsize=8)
 fig.align_ylabels([ax1, ax2])
 save(fig, 'fig_res_learn', COLW)
 
@@ -1117,6 +1117,29 @@ def shorter(fn, k):
 fig7s, fig10s = shorter(fig7, 0.9), shorter(fig10, 0.94)
 save(fig7s(), 'fig_res_caseA', TEXTW)
 save(fig10s(), 'fig_res_caseB', TEXTW)
+
+# ---- final cell 2: compact Figs. 8, 9, 11 and 12 (page budget) -------------------------------------
+def fig8c():
+    fig = shorter(fig8, 0.93)()
+    a1, a2 = fig.axes[0], fig.axes[1]
+    for t in list(a2.texts):
+        if t.get_text() in (r'$\bar\psi$', r'$\vartheta_{\mathrm{fov}}$'): t.remove()
+    leg = a1.get_legend(); leg.set_bbox_to_anchor((1.0, 1.06)); leg._loc = 1
+    return fig
+def fig9c():
+    fig = shorter(fig9, 0.9)()
+    a1, a2, a3 = fig.axes[0], fig.axes[1], fig.axes[2]
+    x0, w = a1.get_position().x0, a1.get_position().width
+    y0, gap = 0.20, 0.035
+    h3, h2, h1 = 0.22, 0.20, 0.25
+    a3.set_position([x0, y0, w, h3]); a2.set_position([x0, y0 + h3 + gap, w, h2]); a1.set_position([x0, y0 + h3 + h2 + 2 * gap, w, h1])
+    for ax in fig.axes[3:5]:
+        p = ax.get_position(); ax.set_position([p.x0, y0, p.width, p.height])
+    return fig
+save(fig8c(), 'fig_res_caseA_con', TEXTW)
+save(fig9c(), 'fig_res_mech', TEXTW)
+save(shorter(fig11, 0.9)(), 'fig_res_outcome', TEXTW)
+save(shorter(fig12, 0.9)(), 'fig_res_cond', TEXTW)
 
 for p in pathlib.Path(OUT).glob('*.pdf'):
     shutil.copy(str(p), str(DEST / p.name)); print('written', DEST / p.name)

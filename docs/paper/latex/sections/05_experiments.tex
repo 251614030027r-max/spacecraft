@@ -1,37 +1,34 @@
 \section{NUMERICAL SIMULATIONS}\label{sec:experiments}
 
-This section reports the training process, two representative closed-loop tasks, the comparison on the test set, a check of RWG, and the performance across deadlines, spin rates, and nutation.
-
 \begin{table}
 \caption{Simulation Parameters}
 \label{tab:params}
 \tablefont
 \setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{8.9pc}>{\raggedright\arraybackslash}p{10.5pc}@{}}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{6.4pc}>{\raggedright\arraybackslash}p{13.0pc}@{}}
 \hline
 Parameter & Value\\
 \hline
 \multicolumn{2}{@{}l}{\textit{Spacecraft and task}}\\
 Target mass; inertia & $225$ kg; $\diag(30,39,48)$ kg$\cdot$m$^{2}$\\
-Chaser mass; envelope radius & $106$ kg; $0.95$ m\\
-$\fmax$, $\Gmax$ (per axis); $\Delta t$; $\Bmax$ & $2$ N, $0.6$ N$\cdot$m; $0.1$ s; $3.0$ m/s\\
+Chaser mass; envelope & $106$ kg; sphere of radius $0.95$ m\\
+$\fmax$; $\Gmax$; $\Delta t$; $\Bmax$ & $2$ N; $0.6$ N$\cdot$m (per axis); $0.1$ s; $3.0$ m/s\\
 \multicolumn{2}{@{}l}{\textit{Constraints and capture}}\\
 $\rhos$; $\ell_{\mathrm{m}}$; $\vartheta_{\mathrm{c}}$ & $6$ m; $0.5$ m; $35^{\circ}$\\
 $\vartheta_{\mathrm{fov}}$; $\bar\rho$; $\bar v_{\mathrm{m}}$; $v_{\mathrm{f}}$ & $50^{\circ}$; $30$ m; $0.35$ m/s; $0.05$ m/s\\
-Capture tolerances; holding time & $0.25$ m, $0.05$ m/s, $10^{\circ}$, $0.02$ rad/s; $1$ s\\
+Tolerances; $T_{\mathrm{hold}}$ & $0.25$ m, $0.05$ m/s, $10^{\circ}$, $0.02$ rad/s; $1$ s\\
 \multicolumn{2}{@{}l}{\textit{RWG, entry, and coordination}}\\
 $h$; $\Tp$; $\Tm$ & $16$ s; $48$ s; $2$ s\\
 $\vbias$; $v_{\mathrm{a}}$; $k_{\lambda}$; $\bar v_{\mathrm{pol}}$ & $0.05$ m/s; $0.15$ m/s; $0.02$ s$^{-1}$; $0.12$ m/s\\
 $\fpl$; $\psig$; $\Tr$; $\rho_{\mathrm{E}}$ & $1.6$ N; $35^{\circ}$; $45$ s; $12$ m\\
-Arrival durations $\Tset$ & $\{15,20,25,30,40,50,60\}$ s\\
-Arrival durations $\TsetL$ & $\{20,30,\dots,120\}\cup\{140,160,\dots,220\}$ s\\
-Grid $\Gset$; $\cI$ & $\{-1,0,1\}^{2}$; $2.0$ (ECC training)\\
+$\Tset$ & $\{15,20,25,30,40,50,60\}$ s\\
+$\TsetL$ & $\{20,30,\dots,120\}\cup\{140,160,\dots,220\}$ s\\
+$\Gset$; $\cI$ & $\{-1,0,1\}^{2}$; $2.0$ (ECC training)\\
 \multicolumn{2}{@{}l}{\textit{Control and learning}}\\
-MPC horizon $N_{\mathrm{c}}$ & $35$ steps ($3.5$ s)\\
-Rewards: capture; timeout, fuel; unsafe & $+100$; $-100$; $-150$\\
+$N_{\mathrm{c}}$ (MPC horizon) & $35$ steps ($3.5$ s)\\
+$r_{\mathrm{term}}$ & capture $+100$; timeout, fuel $-100$; unsafe $-150$\\
 $c_{\mathrm{t}}$; $c_{\mathrm{f}}$; $\bar\Phi$ & $0.10$ s$^{-1}$; $10$ s/m; $25$\\
 $\gamma$; $\alpha$; hidden layers & $0.992$; $0.05$; $[256,256]$\\
-Training; test set & $6000$ decisions, $3$ runs; $192$ tasks\\
 \hline
 \end{tabular*}
 \end{table}
@@ -39,7 +36,7 @@ Training; test set & $6000$ decisions, $3$ runs; $192$ tasks\\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_res_learn.pdf}
-\caption{Training process. (a) Capture rate of the behavior policies over windows of $100$ training tasks, including exploration; lines show the mean and bands the range over the three training runs, on the span of decisions covered by all runs. (b) Replacements per training task of ECC (grid-intent replacements and direct entries), for each run and as the mean of the runs.}
+\caption{Training process. (a) Capture rate of the behavior policies over windows of $100$ training tasks, including exploration (mean and range over the three runs). (b) Replacements per training task of ECC (grid intents and direct entries), per run and as the mean.}
 \label{fig:learning}
 \end{figure}
 
@@ -53,7 +50,7 @@ Training; test set & $6000$ decisions, $3$ runs; $192$ tasks\\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_res_caseA_con.pdf}
-\caption{Task~A: constraints and control wrench. (a) Range $\rho$, collision clearance $d_{\mathrm{clr}}$, and corridor margin (distance to leaving the union of the region outside the operation sphere and the approach cone); port--line-of-sight angle $\psi$ with the gate $\psig$, and boresight--port angle $\vartheta_{\mathrm{v}}$ with the bound $\vartheta_{\mathrm{fov}}$; radial braking margin $\vmg$ outside $\Km$, axial braking margin and relative-speed margin $\bar v_{\mathrm{m}}-\norm{\dot{\brho}_{\mathrm{T}}}$ inside it. (b) Body-frame force and torque with the per-axis bounds; the inset magnifies the torque over $64$--$110$~s and $\pm0.08$~N$\cdot$m. $\rho$ and $\psi$ are sampled every $2$~s, all other quantities every control period.}
+\caption{Task~A: constraints and control wrench. (a) Range $\rho$, collision clearance $d_{\mathrm{clr}}$, and corridor margin (distance to leaving the union of the region outside the operation sphere and the approach cone); port--line-of-sight angle $\psi$ and boresight--port angle $\vartheta_{\mathrm{v}}$ with the gate $\psig$ and the bound $\vartheta_{\mathrm{fov}}$ (dotted, black and gold); radial braking margin $\vmg$ outside $\Km$, axial braking margin and relative-speed margin $\bar v_{\mathrm{m}}-\norm{\dot{\brho}_{\mathrm{T}}}$ inside it. (b) Body-frame force and torque with the per-axis bounds; the inset magnifies the torque over $64$--$110$~s and $\pm0.08$~N$\cdot$m. $\rho$ and $\psi$ are sampled every $2$~s, all other quantities every control period.}
 \label{fig:caseA-con}
 \end{figure*}
 
@@ -123,11 +120,11 @@ RWG vs.\ no RWG, fixed intent & $+21.9$ $[15.6,28.1]$ & $45/3$ & $60$ & $+0.2$ $
 \label{fig:outcome}
 \end{figure*}
 
-ECC captures $520$ of $576$ test tasks ($90.3\%$), against $69.3\%$ for SAC--MPC, $72.6\%$ for TD3--MPC, and $45.3\%$ for MPC (Fig.~\ref{fig:outcome}(a)). The failures of the learning methods are almost all timeouts; ECC has no unsafe task, SAC--MPC three, and TD3--MPC one. Paired with SAC--MPC on the same execution architecture, ECC raises the capture rate by $21.0$~pp $[17.2,24.7]$ and is ahead in each of the three training runs (Table~\ref{tab:paired}). Against TD3--MPC, the gain is $17.7$~pp; the two baselines differ by about $3$~pp, within the spread of their runs.
+ECC captures $520$ of $576$ test tasks ($90.3\%$), against $69.3\%$ for SAC--MPC, $72.6\%$ for TD3--MPC, and $45.3\%$ for MPC (Fig.~\ref{fig:outcome}(a)). The failures of the learning methods are almost all timeouts; ECC has no unsafe task, SAC--MPC three, and TD3--MPC one. Paired with SAC--MPC on the same execution architecture, ECC raises the capture rate by $21.0$~pp $[17.2,24.7]$ (Table~\ref{tab:paired}) and is ahead in each of the three training runs. Against TD3--MPC, the gain is $17.7$~pp; the two baselines differ by about $3$~pp, within the spread of their runs.
 
 ECC also completes the approach earlier (Fig.~\ref{fig:outcome}(b)): by $120$~s it has captured $56.4\%$ of its tasks, against $30.7\%$ for SAC--MPC, $31.4\%$ for TD3--MPC, and $9.9\%$ for MPC. On the $386$ tasks captured by both ECC and SAC--MPC, ECC is $7.0$~s faster on average, and the mean velocity increment differs by $+0.009$~m/s, with an interval that contains zero; the medians of the velocity increment of the learning methods lie between $1.16$ and $1.22$~m/s (Fig.~\ref{fig:outcome}(c)). ECC thus completes more tasks, and earlier, at comparable propellant use. MPC alone also fails through constraint violations and propellant exhaustion; the advantage of ECC over it reflects the whole framework, including RWG and the staged execution, rather than coordination alone.
 
-Across the three ECC runs, $37$--$62\%$ of the test decisions execute a proposal that predicts its own opportunity, and $23$--$42\%$ execute a proposal without a predicted opportunity, because the state is not at the last window or no replacement exists there. Replacements occur at $14$--$18\%$ of the decisions by a direct entry and at $1$--$6\%$ by a grid intent. Over $1594$ test decisions, a coordination takes $0.63$~s of wall-clock time in the median, $1.33$~s at the $95$th percentile, and at most $2.89$~s, below the decision period of $16$~s (Python with CVXPY and CLARABEL on a desktop computer, \todo{CPU model}, under parallel evaluation load).
+Across the three ECC runs, $37$--$62\%$ of the test decisions execute a proposal that predicts its own opportunity, and $23$--$42\%$ execute a proposal without a predicted opportunity, because the state is not at the last window or no replacement exists there. Replacements occur at $14$--$18\%$ of the decisions by a direct entry and at $1$--$6\%$ by a grid intent. Over $1594$ test decisions, a coordination takes $0.63$~s of wall-clock time in the median, $1.33$~s at the $95$th percentile, and at most $2.89$~s, below the decision period of $16$~s (Python with CVXPY and CLARABEL on a desktop computer under parallel evaluation load).
 
 \subsection{Effectiveness of Rotation-Synchronized Guidance}\label{sec:mechanisms}
 

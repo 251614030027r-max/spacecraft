@@ -28,20 +28,20 @@ where $\tau_{\mathrm{m}}(x)$ is the nominal time to close to the entry range $\r
 \label{tab:params2}
 \tablefont
 \setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{9.3pc}>{\raggedright\arraybackslash}p{10.1pc}@{}}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{7.4pc}>{\raggedright\arraybackslash}p{12.0pc}@{}}
 \hline
 Parameter & Value\\
 \hline
 Target size; rod radius & $1.24\times1.02\times0.74$ m; $0.05$ m\\
 $\bpport$; $\bpcap$; $\bnp$ (in $\FT$) & $[-1.5,0,0]^{\T}$ m; $[-3,0,0]^{\T}$ m; $[-1,0,0]^{\T}$\\
-Chaser inertia & diagonal $\approx(20.3,19.9,23.7)$ kg$\cdot$m$^{2}$, small products of inertia\\
+Chaser inertia & diagonal $\approx(20.3,19.9,23.7)$ kg$\cdot$m$^{2}$, small products\\
 $\rhom$; $v_{\mathrm{in}}$; $v_{\mathrm{mg},\min}$ & $6.3$ m; $0.02$ m/s; $0.02$ m/s\\
-Hold deviation; entry re-plan deviation; descent range & $3$ m; $1$ m; $7$ m\\
-Planning intervals $N$: stage; entry & $16$; $30$\\
-MPC state scales in $\vect{W}$ & $75^{\circ}$, $20$ m, $0.05$ rad/s, $1.1$ m/s\\
+Deviation: hold; re-plan & $3$ m; $1$ m\\
+Descent range; $N$ (stage, entry) & $7$ m; $16$, $30$\\
+State scales in $\vect{W}$ & $75^{\circ}$, $20$ m, $0.05$ rad/s, $1.1$ m/s\\
 $w_{\mathrm{u}}$; $w_{N}$; $w_{\varepsilon}$; $\bar\varepsilon$ & $0.01$; $1000$; $10^{4}$; $2$\\
-Learning rate; batch; buffer & $3\times10^{-4}$; $256$; $10^{5}$\\
-Warm-up; updates per transition; target rate & $200$ decisions; $2$; $0.005$\\
+SAC optimizer & learning rate $3\times10^{-4}$, batch $256$, buffer $10^{5}$\\
+SAC schedule & warm-up $200$ decisions, $2$ updates per transition, target rate $0.005$\\
 \hline
 \end{tabular*}
 \end{table}

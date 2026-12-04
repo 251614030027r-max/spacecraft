@@ -1,10 +1,8 @@
 \section{EXECUTION-FEEDBACK CLOSED-LOOP COORDINATION}\label{sec:ecc}
 
-This section formulates the decision process of the policy, coordinates its proposals with the opportunities that the execution layer predicts, and derives how the policy learns on the coordinated loop with intervention feedback.
-
 \subsection{Macro-Step Decision Process and Learning Objective}\label{sec:mdp}
 
-The decision process is posed at the time scale of the stages, so that each transition carries the complete outcome of one execution command. Decisions are taken at the instants $t_{k}$ at which a macro step begins. The decision state $x\in\Xset$ comprises the joint state $X$, the time $t$, the propellant used $\Delta v$, the task parameters, and the internal state of the execution layer (mode, hold reference, and record of the previous stage). Executing a command $\bb$ from $x$ until the next decision induces the macro-step kernel $\PE(x',r\,|\,x,\bb)$ of the execution layer, where $r$ is the reward of the macro step and $\bb$ is an intent in $\Aset$ or a direct entry (Section~\ref{sec:screening}). At $t_{k}$, the policy proposes an intent $\ba_{k}\in\Aset$, and the command selected by coordination runs until the macro step ends. The policy and the critics read the same observation
+The decision process is posed at the time scale of the stages, so that each transition, from the instant $t_{k}$ at which a macro step begins, carries the complete outcome of one execution command. The decision state $x\in\Xset$ comprises the joint state $X$, the time $t$, the propellant used $\Delta v$, the task parameters, and the internal state of the execution layer (mode, hold reference, and record of the previous stage). Executing a command $\bb$ from $x$ until the next decision induces the macro-step kernel $\PE(x',r\,|\,x,\bb)$ of the execution layer, where $r$ is the reward of the macro step and $\bb$ is an intent in $\Aset$ or a direct entry (Section~\ref{sec:screening}). At $t_{k}$, the policy proposes an intent $\ba_{k}\in\Aset$, and the command selected by coordination runs until the macro step ends. The policy and the critics read the same observation
 \begin{equation}\label{eq:obs}
 \begin{aligned}
 \bo=\bigl[\,&\underbrace{\rho,\ (\bR_{\mathrm{s}}^{\T}\bv)^{\T}}_{\text{relative motion}},\ \underbrace{\psi,\ \dlat,\ \sin\varphi,\ \cos\varphi,\ \Omega,\ \beta,\ (\bR_{\mathrm{s}}^{\T}\bn)^{\T}}_{\text{window geometry}},\\
@@ -57,15 +55,12 @@ Opportunities are decisive when no later pass can replace them. The decision sta
 \end{equation}
 when the next pass falls within the prediction horizon and the following one after $\te$, that is, when $\taup\le\Tp$ and $\eta<1$ in \eqref{eq:eta}. The execution command is selected by priority (Fig.~\ref{fig:coord}),
 \begin{equation}\label{eq:coord}
-\begin{aligned}
-&\Cmap(x,\ba)=\\
-&\ \ \begin{cases}
-\ba, & \text{if }\ehat(x,\ba)=1,\\
-\launch(\tauL(x)), & \text{else if }x\in\Xlw\text{ and }\tauL(x)\text{ exists},\\
-\ba^{\star}(x,\ba), & \text{else if }x\in\Xlw\text{ and }\Gr(x)\neq\emptyset,\\
+\Cmap(x,\ba)=\begin{cases}
+\ba, & \ehat(x,\ba)=1,\\
+\launch(\tauL(x)), & \text{else if }x\in\Xlw,\ \tauL\text{ exists},\\
+\ba^{\star}(x,\ba), & \text{else if }x\in\Xlw,\ \Gr\neq\emptyset,\\
 \ba, & \text{otherwise},
 \end{cases}
-\end{aligned}
 \end{equation}
 where $\ba^{\star}(x,\ba)=\argmin_{\bb\in\Gr(x)}\norm{\bb-\ba}$ is the realizable grid intent nearest to the proposal, with ties broken by the earlier predicted event and then by a fixed order of the grid. The rule never changes a proposal that realizes an opportunity by itself, so that the closing pace and the encounter timing remain those of the policy, and it intervenes only at the last window. There, it prefers the direct entry, which starts the entry phase immediately, and otherwise changes the intent as little as possible; if neither exists, the proposal is executed. Whether an executed entry ends in capture is decided by the truth dynamics. Since $\Mpred$ and the entry planner are deterministic, $\Cmap$ is a deterministic function of $(x,\ba)$ whose value is an intent or a direct entry, for both of which $\PE$ is defined.
 
@@ -112,7 +107,7 @@ For a policy class $\Pi$, let $J(\pi)$ be the expected discounted sum of $\rtil_
 The intervention cost thus trades the objective against the reliance on replacements: the loss in $J$ is at most $\cI$ times the replacements saved. Since $\Phi=0$ at termination, the shaping terms sum to $-\Phi(x_{0})$, so the bound also holds for the discounted, entropy-regularized return; it concerns this training objective under exact optimization.
 
 \begin{algorithm}[t]
-\caption{ECC Decision and Learning Loop}
+\caption{ECC Decision and Learning Loop (T: Training Only)}
 \label{alg:ecc}
 \small
 \begin{algorithmic}[1]
@@ -120,16 +115,12 @@ The intervention cost thus trades the objective against the reliance on replacem
 \For{each decision in the approach phase}
   \State Observe $\bo$; propose $\ba\sim\pi_{\vect{\theta}}(\cdot\,|\,\bo)$ (mean in evaluation)
   \State Predict $\Mpred(x,\bb)$ for $\bb\in\Gset\cup\{\ba\}$; form $\Gr(x)$
-  \If{$\ehat(x,\ba)=0$ and $x\in\Xlw$}
-    \State Solve \eqref{eq:longentry} for $\tauL(x)$
-  \EndIf
+  \State If $\ehat(x,\ba)=0$ and $x\in\Xlw$, solve \eqref{eq:longentry} for $\tauL(x)$
   \State Execute $\Cmap(x,\ba)$ of \eqref{eq:coord} until the macro step ends
-  \State $\rtil\gets r+\gamma\Phi(x')-\Phi(x)-\cI\,\iota(x,\ba)$ \Comment{T}
-  \State Store $(\bo,\ba,\rtil,\bo',\chi')$ in $\mathcal{D}$ \Comment{T}
+  \State $\rtil\gets r+\gamma\Phi(x')-\Phi(x)-\cI\,\iota(x,\ba)$; store $(\bo,\ba,\rtil,\bo',\chi')$ in $\mathcal{D}$ \Comment{T}
   \State Update the critics and the actor by \eqref{eq:target}--\eqref{eq:piloss} \Comment{T}
 \EndFor
 \end{algorithmic}
-\textit{Note:} Steps marked T belong to training only.
 \end{algorithm}
 
 The decision layer is trained with SAC \cite{haarnoja2018sac}; the policy is a Gaussian squashed by $\tanh$ onto $\Aset$, and the actor and the two critics are fully connected networks that read $\bo$. With target critics $Q_{\vect{\zeta}_{i}^{-}}$, the critic target and the losses are
