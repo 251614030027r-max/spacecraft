@@ -1,42 +1,23 @@
 \section{HIERARCHICAL FRAMEWORK AND ROTATION-SYNCHRONIZED WINDOW GUIDANCE}\label{sec:framework}
 
-This section presents the execution architecture on which ECC builds and RWG, which gives the decisions of the policy a geometric meaning for the rotating port. Section~\ref{sec:ecc} then coordinates these decisions with the opportunities that the execution layer can realize.
+This section presents the execution architecture on which ECC builds and RWG, which gives the decisions of the policy a geometric meaning for the rotating port.
 
 \begin{figure*}[t]
 \centering
 \includegraphics{figures/fig_framework.pdf}
-\caption{Hierarchical framework with execution-feedback closed-loop coordination. The policy proposes an intent $\ba$ from the observation $\bo$. From the state $x$, the execution layer predicts the mode events of the proposal and of the grid intents and, at the last window, plans a direct entry; the coordination map $\Cmap$ executes the proposal or replaces it, and RWG and the constrained controllers execute the result on the six-degree-of-freedom dynamics. Dashed paths act in training only: the replay buffer stores the proposal with the reward and successor of the executed object, and every replacement enters the training reward as the intervention cost $\cI$.}
+\caption{Hierarchical framework with ECC. From the state $x$, the execution layer predicts the mode events of the proposal $\ba$ and of the grid intents and, at the last window, plans a direct entry; the coordination map $\Cmap$ executes the proposal or replaces it, and RWG and the constrained controllers execute the command. Dashed paths act in training only: the training reward $\rtil$ composes the reward $r$ of the executed command, the shaping, and the intervention feedback, and is stored with the proposal $\ba$.}
 \label{fig:framework}
 \end{figure*}
 
-\begin{figure*}[t]
-\centering
-\begin{minipage}[b]{0.665\textwidth}\centering
-\begin{minipage}[b]{0.465\linewidth}\centering
-\includegraphics{figures/fig_rwg_a.pdf}\\[2pt]{\footnotesize (a)}
-\end{minipage}\hfill
-\begin{minipage}[b]{0.53\linewidth}\centering
-\includegraphics{figures/fig_rwg_b.pdf}\\[2pt]{\footnotesize (b)}
-\end{minipage}
-\caption{Rotation-synchronized window guidance. (a) Sweep-cone geometry: the port direction $\bn$ rotates about $\bs$ on a cone of half-angle $\beta$; $\lambda$ is the polar angle of the line of sight, $\varphi$ the remaining phase to the pass, and the dot marks where the line-of-sight meridian meets the sweep cone. (b) Analytic port--line-of-sight angle \eqref{eq:theta} for a nominal geometry at fixed range under the constant phase rates of Proposition~\ref{prop:rwg}(iii), with $\kappa$ positive, zero, and negative, and for an off-cone line of sight with $|\dlat|>\psig$; the shaded band is the entry gate.}
-\label{fig:rwg}
-\end{minipage}\hfill
-\begin{minipage}[b]{0.3\textwidth}\centering
-\includegraphics{figures/fig_coord.pdf}
-\caption{Coordination rule \eqref{eq:coord}. A proposal is executed unless it realizes no opportunity at the last window, where it is replaced by the direct entry or, failing that, by the nearest realizable grid intent.}
-\label{fig:coord}
-\end{minipage}
-\end{figure*}
+\subsection{Hierarchical Architecture and Execution Modes}\label{sec:integration}
 
-\subsection{Hierarchical Architecture and Execution Phases}\label{sec:integration}
+The framework divides the task between two layers according to the two time scales of Problem~1 (Fig.~\ref{fig:framework}): the constraints of Table~\ref{tab:constraints} act over seconds, whereas the value of a decision depends on whether a pass tens of seconds ahead is used or missed. Once per stage of nominal duration $h$, a learned decision layer issues a stage intent $\ba=[a_{\mathrm{p}},a_{\mathrm{z}}]^{\T}\in\Aset=[-1,1]^{2}$, which consists of a pace intent $a_{\mathrm{p}}$ for the closing pace and an along-sweep intent $a_{\mathrm{z}}$ for the timing of the encounter with the port. An execution layer with fixed parameters turns the intent into stage goals that follow the sweep of the port (Section~\ref{sec:geometry}), plans the entry (Section~\ref{sec:entry}), and executes the motion under the constraints (Section~\ref{sec:executor}). In the taxonomy of \cite{reiter2026arc}, the decision layer parameterizes an optimization-based executor.
 
-The framework divides the task between two layers according to the two time scales of Problem~1 (Fig.~\ref{fig:framework}): the constraints of Table~\ref{tab:constraints} act over seconds, whereas the value of a decision depends on whether a pass tens of seconds ahead is used or missed. Once per stage of nominal duration $h$, a learned decision layer issues a stage intent $\ba=[a_{\mathrm{p}},a_{\mathrm{z}}]^{\T}\in\Aset=[-1,1]^{2}$, whose components set the closing pace and the timing of the encounter with the port. An execution layer with fixed parameters turns the intent into stage goals that follow the sweep of the port (RWG), plans the entry, and executes the motion with planners and MPC under the constraints. In the taxonomy of \cite{reiter2026arc}, the decision layer parameterizes an optimization-based executor.
-
-The execution layer works in two phases with two modes each (Table~\ref{tab:modes}). In the approach phase, the chaser flies stages $\modeS$ under the intents of the policy outside the operation sphere and falls back to hold $\modeH$ when a stage plan is infeasible or the tracking deviation exceeds a tolerance. In the entry phase, an entry transfer $\modeE$ brings the chaser to the mouth point
+The execution layer works in two phases with two modes each (Table~\ref{tab:modes}). In the approach phase, the chaser flies stages $\modeS$ under the intents of the policy or holds ($\modeH$); in the entry phase, an entry transfer $\modeE$ brings it to the mouth point
 \begin{equation}\label{eq:mouth}
 \brhom(t)=\rhom\,\bR_{\mathrm{T}}(t)\,\bnp,\qquad \rhos<\rhom<\rhos+\ell_{\mathrm{m}},
 \end{equation}
-which lies on the port axis inside the mouth region and rotates with the target, and the terminal descent $\modeD$ then follows the port axis to the capture point; plans use the predicted mouth point $\hat{\brho}_{\mathrm{m}}(t+\tau)=\rhom\hat{\bR}_{\mathrm{T}}(t+\tau)\bnp$. Decisions are taken only in the approach phase. A decision is requested at the end of a stage, or immediately after a switch to hold. Once the entry phase has begun, no decision is taken until termination, or until the entry is lost or the descent region is left, which returns the execution layer to hold. The interval between two decisions, called a macro step, therefore has a well-defined outcome: the reward accumulated over it, the successor state, and a termination flag.
+which lies on the port axis inside the mouth region and rotates with the target, and the terminal descent $\modeD$ then follows the port axis to the capture point; plans use the predicted mouth point $\hat{\brho}_{\mathrm{m}}(t+\tau)=\rhom\hat{\bR}_{\mathrm{T}}(t+\tau)\bnp$. Decisions are taken only in the approach phase, at the end of a stage or after a switch to hold; once the entry phase has begun, the next decision follows only if the entry is lost or the descent region is left. The interval between two decisions, called a macro step, therefore ends with a well-defined outcome: the accumulated reward, the successor state, and a termination flag.
 
 \begin{table}
 \caption{Execution Phases and Modes}
@@ -56,35 +37,48 @@ Descent $\modeD$ & In $\Km$, in the operation sphere, or in $\Kset$ within the d
 \end{tabular*}
 \end{table}
 
-Control and constraint evaluation run every $\Delta t$, mode logic and entry checks every $\Tm$, and decisions every stage $h$. The stage is short compared with a pass, so that several decisions precede it, and long enough for the attainable velocity change, which grows with $h$, to reshape the encounter. The mode prediction of Section~\ref{sec:screening} spans three stages, $\Tp=3h=48$~s, which covers one pass of the port ($26$--$33$~s) and about one third of a spin period. The decision state $x\in\Xset$ comprises the joint state $X$, the time $t$, the propellant used $\Delta v$, the task parameters, and the internal state of the execution layer (mode, hold reference, and record of the previous stage). Executing an object $\bb$ from $x$ until the next decision induces the macro-step kernel $\PE(x',r\,|\,x,\bb)$ of the execution layer, where $r$ is the reward of the macro step (Section~\ref{sec:mdp}) and $\bb$ is an intent or a direct entry (Section~\ref{sec:screening}).
+Control and constraint evaluation run every $\Delta t$, mode logic and entry checks every $\Tm$, and decisions every stage $h$, which is short compared with a pass, so that several decisions precede it, and long enough for the attainable velocity change to reshape the encounter. The mode prediction of Section~\ref{sec:screening} spans three stages, $\Tp=3h$. Four state descriptions are used across the layers: the joint physical state $X$ of Section~\ref{sec:dynamics}, the decision state $x$ and the observation $\bo$ of the policy (Section~\ref{sec:mdp}), and the state $\vect{q}$ of the near-field MPC (Section~\ref{sec:executor}).
 
 \subsection{Sweep-Cone Geometry and Rotation-Synchronized Intent}\label{sec:geometry}
 
-Under the prediction \eqref{eq:pred}, the port direction $\bn$ rotates uniformly about $\bs$ and sweeps a cone of half-angle $\beta=\angle(\bn,\bs)$, referred to as the sweep cone. At the relative position $\brho$, a local orthonormal basis is formed by the line-of-sight direction $\er=\brho/\rho$, the unit projection $\epol$ of $\bs$ onto the plane normal to $\er$, and $\eaz=\er\times\epol$, which points toward the oncoming port (Fig.~\ref{fig:rwg}(a)); the basis requires $\sin\lambda>0$, and a fixed reference direction replaces $\epol$ when the line of sight is parallel to the spin axis. The geometry is described by the line-of-sight polar angle $\lambda=\angle(\er,\bs)$, the latitude offset $\dlat=\lambda-\beta$, and the phase $\varphi\in[0,2\pi)$ that the port still has to sweep about $\bs$ before it reaches the meridian plane of the line of sight. Let $\psi=\angle(\bn,\er)$ be the current port--line-of-sight angle. For the line of sight held fixed, the predicted angle after a time $\tau$ follows from the spherical law of cosines,
+RWG expresses the translational guidance in a local basis attached to the line of sight and the spin axis, where a fixed law moves the line of sight onto the cone swept by the port, which opens the approach window, and the two components of the intent set the approach pace and the encounter timing.
+
+\begin{figure}[t]
+\centering
+\includegraphics{figures/fig_rwg_a.pdf}\\[-1pt]{\footnotesize (a)}\\[3pt]
+\includegraphics{figures/fig_rwg_b.pdf}\\[-1pt]{\footnotesize (b)}
+\caption{Rotation-synchronized window guidance. (a) Sweep-cone geometry: the port direction $\bn$ rotates about the spin axis $\bs$ at the rate $\Omega$ on a cone of half-angle $\beta$; $\lambda$ is the polar angle of the line of sight, $\varphi$ the remaining phase to the pass, and $\eaz$ points toward the oncoming port. (b) Port--line-of-sight angle \eqref{eq:theta} at fixed range for the phase rates of Proposition~\ref{prop:rwg}(iii), with $\kappa$ positive, zero, and negative, and for a line of sight off the sweep cone with $|\dlat|>\psig$.}
+\label{fig:rwg}
+\end{figure}
+
+Under the prediction \eqref{eq:pred}, the port direction $\bn$ rotates uniformly about $\bs$ and sweeps a cone of half-angle $\beta=\angle(\bn,\bs)$, referred to as the sweep cone. At the relative position $\brho$, a local orthonormal basis is formed by the line-of-sight direction $\er=\brho/\rho$, the unit projection $\epol$ of $\bs$ onto the plane normal to $\er$, and $\eaz=\er\times\epol$, which points toward the oncoming port (Fig.~\ref{fig:rwg}(a)); the basis requires $\sin\lambda>0$, and a fixed reference direction replaces $\epol$ when the line of sight is parallel to the spin axis. The geometry is described by the line-of-sight polar angle $\lambda=\angle(\er,\bs)$, the latitude offset $\dlat=\lambda-\beta$, the remaining phase $\varphi\in[0,2\pi)$ that the port still has to sweep about $\bs$ before it reaches the meridian plane of the line of sight, and the port--line-of-sight angle $\psi=\angle(\bn,\er)$. For the line of sight held fixed, the predicted angle after a time $\tau$ follows from the spherical law of cosines,
 \begin{equation}\label{eq:theta}
 \cos\hat\psi(\tau)=\cos\lambda\cos\beta+\sin\lambda\sin\beta\cos(\varphi-\Omega\tau),
 \end{equation}
 with the phase difference taken modulo $2\pi$ in $[-\pi,\pi]$ and $\hat\psi(0)=\psi$. An entry is considered only while $\hat\psi$ is below an entry gate $\psig$.
 
 \begin{lemma}[Passing window]\label{lem:window}
-Let $\sin\lambda\sin\beta>0$. If $|\dlat|>\psig$, then $\hat\psi(\tau)>\psig$ for all $\tau$. If $|\dlat|\le\psig$, then $\hat\psi(\tau)\le\psig$ if and only if $|\varphi-\Omega\tau|\le\phw$, where
+Let $\sin\lambda\sin\beta>0$. If $|\dlat|>\psig$, then $\hat\psi(\tau)>\psig$ for all $\tau$. If $|\dlat|\le\psig$, then $\hat\psi(\tau)\le\psig$ if and only if $|\varphi-\Omega\tau|\le\phw$, where the window phase half-width is
 \begin{equation}\label{eq:halfwidth}
 \phw=\arccos\max\Bigl\{-1,\ \frac{\cos\psig-\cos\lambda\cos\beta}{\sin\lambda\sin\beta}\Bigr\}.
 \end{equation}
 Each pass thus offers a window of duration $2\phw/\Omega$ centered at $\tau=\varphi/\Omega$, where $\hat\psi$ attains its minimum $|\dlat|$.
 \end{lemma}
 
-Lemma~\ref{lem:window} exposes the two levers available to the chaser: the latitude offset decides whether a pass is usable and how closely the port aligns with the line of sight, and the phase decides when the pass occurs. For the spin axes considered, $\dlat=0$ nearly maximizes the window duration (Appendix~\ref{app:proofs}). The time-varying line-of-sight region of two-stage MPC \cite{dong2022aa} and the favorable docking configurations found by variable-horizon guidance \cite{leomanni2022jgcd} express the same rotating opportunity within one approach; here its period is comparable to the deadline, so that the window has to be prepared over several decisions.
+Lemma~\ref{lem:window} exposes the two levers available to the chaser: the latitude offset decides whether a pass is usable and how closely the port aligns with the line of sight, and the phase decides when the pass occurs. For the spin axes considered, $\dlat=0$ nearly maximizes the window duration (Appendix~\ref{app:proofs}). The time-varying line-of-sight region of two-stage MPC \cite{dong2022aa} and the favorable docking configurations of variable-horizon guidance \cite{leomanni2022jgcd} express the same rotating opportunity within one approach; here its period is comparable to the deadline, so that the window has to be prepared over several decisions.
 
-RWG maps the intent to the target velocity at the end of a stage,
+RWG maps the intent to the desired velocity at the end of a stage,
 \begin{equation}\label{eq:vstar}
-\bv^{\star}=-v_{\mathrm{cl}}\,\er+v_{\mathrm{lat}}\,\epol+v_{\mathrm{sw}}\,\eaz,
+\bv^{\star}=\vrs\,\er+\vpols\,\epol+\vazs\,\eaz,
 \end{equation}
-with the closing speed $v_{\mathrm{cl}}=v_{0}+v_{\mathrm{a}}a_{\mathrm{p}}$ and the along-sweep speed $v_{\mathrm{sw}}=v_{\mathrm{a}}a_{\mathrm{z}}$ set by the policy, and the latitude speed
+with the components
 \begin{equation}\label{eq:vlat}
-v_{\mathrm{lat}}=\sat\bigl(k_{\lambda}\rho\,\dlat;\ \bar v_{\mathrm{lat}}\bigr)
+\begin{aligned}
+\vrs&=-(\vbias+v_{\mathrm{a}}a_{\mathrm{p}}),\qquad \vazs=v_{\mathrm{a}}a_{\mathrm{z}},\\
+\vpols&=\sat\bigl(k_{\lambda}\rho\,\dlat;\ \bar v_{\mathrm{pol}}\bigr),
+\end{aligned}
 \end{equation}
-set by a fixed regulation law with gain $k_{\lambda}$ and saturation level $\bar v_{\mathrm{lat}}$. The offset $v_{0}>0$ biases the stage toward closing, and $v_{\mathrm{cl}}<0$, a receding stage, results for $a_{\mathrm{p}}<-v_{0}/v_{\mathrm{a}}$. The latitude has a fixed direction of regulation and is therefore not left to the policy, whereas the pace and the timing depend on the remaining time, propellant, and window.
+where the policy sets the radial and along-sweep components through the speed scale $v_{\mathrm{a}}$, and a fixed regulation law with gain $k_{\lambda}$ and saturation level $\bar v_{\mathrm{pol}}$ sets the latitude component. The bias $\vbias>0$ makes a neutral pace close in; a receding stage, $\vrs>0$, results for $a_{\mathrm{p}}<-\vbias/v_{\mathrm{a}}$, so that the sign of $a_{\mathrm{p}}$ alone does not fix the direction of the radial motion. The latitude has a fixed direction of regulation and is therefore not left to the policy, whereas the pace and the timing depend on the remaining time, propellant, and window.
 
 \begin{proposition}[Nominal window regulation]\label{prop:rwg}
 Under the prediction \eqref{eq:pred}, let $\sin\lambda>0$ and resolve the relative velocity as $\bv=v_{\mathrm{r}}\er+v_{\mathrm{pol}}\epol+v_{\mathrm{az}}\eaz$.
@@ -93,32 +87,32 @@ Under the prediction \eqref{eq:pred}, let $\sin\lambda>0$ and resolve the relati
 \begin{equation}\label{eq:localkin}
 \dot\rho=v_{\mathrm{r}},\quad \dot{\dlat}=-\frac{v_{\mathrm{pol}}}{\rho},\quad \dot\varphi=-\Omega-\frac{v_{\mathrm{az}}}{\rho\sin\lambda}.
 \end{equation}
-\item[(ii)] If $v_{\mathrm{pol}}=v_{\mathrm{lat}}$ follows \eqref{eq:vlat}, then $|\dlat|$ decreases monotonically, enters the set $|\dlat|\le\bar v_{\mathrm{lat}}/(k_{\lambda}\bar\rho)$ in finite time, and decays exponentially with rate $k_{\lambda}$ thereafter.
-\item[(iii)] If $\rho$ and $\lambda$ are constant and $v_{\mathrm{az}}=v_{\mathrm{sw}}$ is constant with $\kappa=v_{\mathrm{sw}}/(\Omega\rho\sin\lambda)>-1$, then the phase decreases at the rate $\Omega(1+\kappa)$, and the next pass occurs after $\varphi/(\Omega(1+\kappa))$; if, in addition, $|\dlat|\le\psig$, the window of Lemma~\ref{lem:window} lasts $2\phw/(\Omega(1+\kappa))$.
+\item[(ii)] If $v_{\mathrm{pol}}=\vpols$ follows \eqref{eq:vlat}, then $|\dlat|$ decreases monotonically, enters the set $|\dlat|\le\bar v_{\mathrm{pol}}/(k_{\lambda}\bar\rho)$ in finite time, and decays exponentially with rate $k_{\lambda}$ thereafter.
+\item[(iii)] If $\rho$ and $\lambda$ are constant and $v_{\mathrm{az}}=\vazs$ is constant with $\kappa=\vazs/(\Omega\rho\sin\lambda)>-1$, then the phase decreases at the rate $\Omega(1+\kappa)$, and the next pass occurs after $\varphi/(\Omega(1+\kappa))$; if, in addition, $|\dlat|\le\psig$, the window of Lemma~\ref{lem:window} lasts $2\phw/(\Omega(1+\kappa))$.
 \end{enumerate}
 \end{proposition}
 
-The proofs are given in Appendix~\ref{app:proofs}; item~(ii) uses the range bound $\rho\le\bar\rho$ of Table~\ref{tab:constraints}. Proposition~\ref{prop:rwg} describes the nominal velocity field that the stage goals follow, and the realized motion results from the saturation, adjustment, planning, and tracking below. It assigns one role to each component: $v_{\mathrm{cl}}$ sets the rate of change of the range, $v_{\mathrm{lat}}$ brings the line of sight onto the sweep cone and thereby opens the window of Lemma~\ref{lem:window}, and $v_{\mathrm{sw}}$ places the window in time. Meeting the oncoming port ($\kappa>0$) advances and shortens the pass, accompanying it ($\kappa<0$) delays and lengthens it, and waiting ($\kappa=0$) leaves the natural sweep (Fig.~\ref{fig:rwg}(b)). These are values of one continuous action rather than predefined maneuvers; which of them is preferable depends on the remaining time and propellant, which is the state-dependent decision delegated to learning.
+The proofs are given in Appendix~\ref{app:proofs}. Proposition~\ref{prop:rwg} characterizes the nominal velocity field that the stage goals follow; the realized motion also depends on the adjustment, planning, and tracking described below. Each component has one role: $\vrs$ sets the rate of change of the range, $\vpols$ brings the line of sight onto the sweep cone and thereby opens the window of Lemma~\ref{lem:window}, and $\vazs$ places the window in time. Meeting the oncoming port ($\kappa>0$) advances and shortens the pass, accompanying it ($\kappa<0$) delays and lengthens it, and waiting ($\kappa=0$) leaves the natural sweep (Fig.~\ref{fig:rwg}(b)). These are values of one continuous action rather than predefined maneuvers, and which of them is preferable depends on the remaining time and propellant, the state-dependent decision delegated to learning.
 
-The stage goal is formed from the current state $(\brho,\bv)$ and $\bv^{\star}$ as
+The stage goal has to respect the velocity change that one stage can achieve with the planning thrust and keep the radial safety margins. It is formed from the current state $(\brho,\bv)$ and $\bv^{\star}$ as
 \begin{equation}\label{eq:goal}
 \begin{aligned}
 \bv_{\mathrm{g}}&=\mathcal{P}\bigl(\bv+\sat(\bv^{\star}-\bv;\ \bar v_{\mathrm{st}})\bigr),\\
 \brho_{\mathrm{g}}&=\brho+\tfrac{h}{2}(\bv+\bv_{\mathrm{g}}),
 \end{aligned}
 \end{equation}
-where the single-stage velocity-change bound $\bar v_{\mathrm{st}}=0.7\bar f_{\mathrm{pl}}h/\mC$ is the velocity change of one stage at $70\%$ of the stage thrust bound $\bar f_{\mathrm{pl}}$ of Section~\ref{sec:entry}. The adjustment $\mathcal{P}$ reduces only the inward radial component of its argument, in two passes, to promote the conditions
+where $\bar v_{\mathrm{st}}=0.7\fpl h/\mC$ is $70\%$ of the velocity change attainable in one stage at the planning thrust bound $\fpl$ of Section~\ref{sec:entry}. The adjustment $\mathcal{P}$ reduces only the inward radial component of its argument, as far as needed to promote
 \begin{equation}\label{eq:project}
 \begin{aligned}
 &\norm{\brho_{\mathrm{g}}}\ge\rhom+\ell_{\mathrm{m}},\\
-&-\frac{\brho_{\mathrm{g}}^{\T}\bv_{\mathrm{g}}}{\norm{\brho_{\mathrm{g}}}}\le\vb\bigl(\norm{\brho_{\mathrm{g}}}-\rhos\bigr)-v_{\mathrm{mg},\min}
+&-\frac{\brho_{\mathrm{g}}^{\T}\bv_{\mathrm{g}}}{\norm{\brho_{\mathrm{g}}}}\le\vb\bigl(\norm{\brho_{\mathrm{g}}}-\rhos\bigr)-v_{\mathrm{mg},\min},
 \end{aligned}
 \end{equation}
 which place the goal outside the mouth region and keep a radial braking margin of at least $v_{\mathrm{mg},\min}$. The pair $(\brho_{\mathrm{g}},\bv_{\mathrm{g}})$ is a soft terminal target of the stage plan; whether the stage is feasible is decided by the planner below, and the operation sphere is entered only through an entry transfer or the terminal descent.
 
 \subsection{Dynamic Entry}\label{sec:entry}
 
-A usable pass must still be converted into an entry and preserved while the entry is flown. Both the stage plan and the entry plan are instances of the following subproblem on the double integrator \eqref{eq:di}.
+A usable pass must still be converted into an entry. Both the stage plan and the entry plan are instances of the following subproblem on \eqref{eq:di}.
 
 \noindent\textit{Problem~2 (Planning subproblem):} Given the state $(\brho_{0},\bv_{0})$ at time $t$, a horizon $T$ divided into $N$ equal intervals, and a bound $\bar F$ on the Euclidean norm of the planned thrust,
 \begin{equation}\label{eq:plan}
@@ -128,28 +122,28 @@ A usable pass must still be converted into an entry and preserved while the entr
 & \norm{\bff_{\mathrm{I},n}}\le\bar F,\ \ \rho\ge\rhom,\ \ \vmg\ge0,
 \end{aligned}
 \end{equation}
-where the path constraints, together with an upper range bound below $\bar\rho$, are imposed at the nodes and at three interior points of every interval, and a small soft penalty on ranges above $20$~m is added to the cost. The stage plan uses $T=h$, the stage bound $\bar F=\bar f_{\mathrm{pl}}$, and a weighted quadratic distance of $(\brho_{N},\bv_{N})$ to the stage goal \eqref{eq:goal} as the terminal cost $L_{\mathrm{f}}$, so that its terminal state is a soft target; it is accepted after the range and the envelope have been checked every $\Delta t$ along the plan, and it is re-solved with enlarged margins otherwise. The entry plan uses an arrival time $T=\tau$, the entry bound $\bar F=\bar f_{0}$, $L_{\mathrm{f}}=0$, $w=1$, and the hard terminal condition
+where the path constraints, together with an upper range bound below $\bar\rho$, are imposed at the nodes and at interior points of every interval. The stage plan uses $T=h$, $\bar F=\fpl$, and a weighted quadratic distance to the stage goal \eqref{eq:goal} as the terminal cost $L_{\mathrm{f}}$, a soft target. The entry plan uses an arrival time $T=\tau$, the same bound $\bar F=\fpl$, $L_{\mathrm{f}}=0$, $w=1$, and the hard terminal condition
 \begin{equation}\label{eq:entryterm}
 \brho_{N}=\hat{\brho}_{\mathrm{m}}(t+\tau),\qquad \bv_{N}=\dot{\hat{\brho}}_{\mathrm{m}}(t+\tau)-v_{\mathrm{in}}\,\hat{\bn}(t+\tau),
 \end{equation}
-with $\hat{\bn}=\hat{\bR}_{\mathrm{T}}\bnp$, which delivers the chaser to the predicted mouth point moving with it and closing at a small speed $v_{\mathrm{in}}$ along the port axis. The keep-out sphere $\rho\ge\rhom$ is nonconvex; following \cite{lian2026asr}, it is linearized at the previous iterate, and the problem is solved as a sequence of second-order cone programs. The radial direction is fixed at the unit direction of the previous iterate, so that the range, the approach speed, and every chord of the braking envelope are linear in the decision variables. Both bounds $\bar f_{\mathrm{pl}}$ and $\bar f_{0}$ lie below the per-axis bound $\fmax$ and leave a margin for tracking.
+with $\hat{\bn}=\hat{\bR}_{\mathrm{T}}\bnp$, which delivers the chaser to the predicted mouth point moving with it and closing at a small inward speed $v_{\mathrm{in}}$ along the port axis. The keep-out sphere $\rho\ge\rhom$ is nonconvex; following \cite{lian2026asr}, it is linearized at the previous iterate, and the problem is solved as a short sequence of second-order cone programs. The radial direction is fixed at the unit direction of the previous iterate, so that the range, the approach speed, and every chord of the braking envelope are linear in the decision variables. The bound $\fpl$ lies below the per-axis bound $\fmax$ and leaves a margin for tracking.
 
-While the execution layer is in $\modeS$ or $\modeH$, the entry condition is checked every $\Tm$ once $\rho\le\rho_{\mathrm{E}}$ and $\vmg\ge v_{\mathrm{mg},\min}$. The arrival time is the earliest
+While the execution layer is in $\modeS$ or $\modeH$, the entry condition is checked every $\Tm$ once the range is within the entry check range $\rho_{\mathrm{E}}$ and $\vmg\ge v_{\mathrm{mg},\min}$. The arrival time is the earliest
 \begin{equation}\label{eq:entry}
 \begin{aligned}
 \tau_{\mathrm{e}}=\min\bigl\{\tau\in\Tset:\ &\hat\psi(\tau)\le\psig,\ \ t+\tau\le\te,\\
-&\text{\eqref{eq:plan}--\eqref{eq:entryterm} feasible with }\bar f_{0}\bigr\},
+&\text{\eqref{eq:plan}--\eqref{eq:entryterm} feasible with }\fpl\bigr\},
 \end{aligned}
 \end{equation}
-where $\Tset$ is a finite set of candidate arrival times. If \eqref{eq:entry} has a solution, the entry transfer starts toward $\hat{\brho}_{\mathrm{m}}(t+\tau_{\mathrm{e}})$. The gate acts on the predicted angle at the arrival, not at the start of the transfer, so that an entry can begin while the port still faces away; the thresholds $\rho_{\mathrm{E}}$ and $v_{\mathrm{mg},\min}$ delimit the region in which entries are attempted and thereby reduce planner calls, while feasibility is decided by Problem~2.
+where $\Tset$ is a finite set of candidate arrival durations. If \eqref{eq:entry} has a solution, the entry transfer starts toward $\hat{\brho}_{\mathrm{m}}(t+\tau_{\mathrm{e}})$. The gate acts on the predicted angle at the arrival, not at the start of the transfer, so that an entry can begin while the port still faces away.
 
-Because the truth motion of the target departs from the prediction \eqref{eq:pred} and tracking is imperfect, the entry plan is retained during the transfer only while the tracking deviation stays within a tolerance; otherwise it is re-solved toward the original arrival instant. If this fails, the planner re-times the entry within the same pass, trying arrivals delayed by a few seconds and then a larger thrust bound (Appendix~\ref{app:params}), all no later than $\te$; if none is feasible, the entry is lost and the mode switches to $\modeH$.
+Because the truth motion of the target departs from the prediction \eqref{eq:pred} and tracking is imperfect, the entry plan is kept during the transfer only while the tracking deviation stays within a tolerance and is otherwise re-solved toward the original arrival instant. If this fails, the entry is re-timed within the same pass, with arrivals a few seconds later and, if needed, a larger thrust bound below $\fmax$, none later than $\te$; if no re-timed plan is feasible, the entry is lost and the mode switches to $\modeH$.
 
 \subsection{Constrained Execution Layer}\label{sec:executor}
 
-In the far field, translation tracks the stage plan in inertial axes by a feedforward and proportional--derivative law, and a pointing controller keeps the boresight on the port. In the terminal descent, the reference is a lead point on the port axis in $\FT$ that advances toward $\bpcap$ at the smaller of the braking-envelope speed and the speed $\fmax/(4\Omega\mC)$, at which the Coriolis acceleration $2\Omega v$ uses half of the per-axis thrust acceleration and leaves the other half for tracking.
+Two controllers share the execution according to the range. In stage flight and hold beyond $7.5$~m, a feedforward and proportional--derivative law tracks the stage plan in inertial axes, and a pointing controller keeps the boresight on the port. Within $7.5$~m and throughout the entry transfer and the terminal descent, a near-field MPC computes the full control wrench. In the descent, its reference is a lead point on the port axis that advances toward $\bpcap$ at the smaller of the braking-envelope speed and $\fmax/(4\Omega\mC)$, at which the Coriolis acceleration $2\Omega v$ uses half of the per-axis thrust acceleration.
 
-The near-field MPC computes the full control wrench $\vect{u}=[\bG^{\T},\bff^{\T}]^{\T}$. Its $12$-dimensional state $\vect{q}$ collects the exponential coordinates of the relative pose $\bg_{\mathrm{r}}$ and the relative twist $\bxi_{\mathrm{r}}$ of Section~\ref{sec:dynamics}, and at every control period it solves, over $N_{\mathrm{c}}$ steps,
+The near-field MPC computes $\vect{u}=[\bG^{\T},\bff^{\T}]^{\T}$. Its $12$-dimensional state $\vect{q}$ collects the exponential coordinates of the relative pose $\bg_{\mathrm{r}}$ and the relative twist $\bxi_{\mathrm{r}}$ of Section~\ref{sec:dynamics}, and at every control period it solves, over $N_{\mathrm{c}}$ steps,
 \begin{equation}\label{eq:mpc}
 \begin{aligned}
 \min_{\vect{u}_{0:N_{\mathrm{c}}-1},\,\vect{\varepsilon}}\ \ & \sum_{n=0}^{N_{\mathrm{c}}-1}\bigl(\norm{\tilde{\vect{q}}_{n}}_{\vect{W}}^{2}+w_{\mathrm{u}}\norm{\vect{u}_{n}}^{2}\bigr)\\
@@ -159,4 +153,4 @@ The near-field MPC computes the full control wrench $\vect{u}=[\bG^{\T},\bff^{\T
 & \vect{0}\le\vect{\varepsilon}\le\bar\varepsilon\vect{1},
 \end{aligned}
 \end{equation}
-where $\tilde{\vect{q}}_{n}=\vect{q}_{n}-\vect{q}_{n}^{\mathrm{ref}}$, $\vect{W}$ normalizes the state errors by physical scales, $(\vect{A},\vect{B},\vect{d}_{0})$ is the discretized linearization of the relative dynamics at the current state, and $\bar{\vect{u}}$ stacks the wrench bounds $\Gmax$ and $\fmax$. The position part of the reference $\vect{q}_{n}^{\mathrm{ref}}$ follows the plan of the current mode; its attitude part points the boresight at the port during stage flight and entry and tracks the docking attitude $\bR_{\mathrm{cap}}$ in the descent. The margins $\vect{h}_{n}$ linearize the constraints of Table~\ref{tab:constraints} about the predicted trajectory, with the approach cone approximated by an eight-faced polyhedron and tightened by a small margin; the slack vector $\vect{\varepsilon}$, weighted by $w_{\varepsilon}$ and bounded by $\bar\varepsilon$, softens them, and constraint satisfaction is judged on the true trajectory. The planning level of the execution layer thus predicts, on \eqref{eq:pred} and \eqref{eq:di}, which mode events an intent leads to, and the controllers realize the plans on the true dynamics. Section~\ref{sec:ecc} uses the former to coordinate the decisions taken over the horizon of a pass.
+where $\tilde{\vect{q}}_{n}=\vect{q}_{n}-\vect{q}_{n}^{\mathrm{ref}}$, $\vect{W}$ normalizes the state errors by physical scales, $w_{\mathrm{u}}$ weights the control effort and $w_{N}$ the terminal error, $(\vect{A},\vect{B},\vect{d}_{0})$ is the discretized linearization of the relative dynamics at the current state, and $\bar{\vect{u}}$ stacks the wrench bounds $\Gmax$ and $\fmax$. The position part of the reference $\vect{q}_{n}^{\mathrm{ref}}$ follows the plan of the current mode; its attitude part points the boresight at the port during stage flight and entry and tracks the docking attitude $\bR_{\mathrm{cap}}$ in the descent. The margins $\vect{h}_{n}$ linearize the constraints of Table~\ref{tab:constraints} about the predicted trajectory. The approach cone is approximated by an inscribed polyhedral cone, so that the optimization remains a quadratic program with linear constraints, and a small tightening together with the slack vector $\vect{\varepsilon}$, weighted by $w_{\varepsilon}$ and bounded by $\bar\varepsilon$, supports its numerical solution; constraint satisfaction is judged on the true trajectory. The planning level of the execution layer thus predicts, on \eqref{eq:pred} and \eqref{eq:di}, which mode events an intent leads to, and the controllers realize the plans on the true dynamics; Section~\ref{sec:ecc} uses the former to coordinate the decisions.

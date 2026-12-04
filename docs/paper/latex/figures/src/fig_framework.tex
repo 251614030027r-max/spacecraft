@@ -4,9 +4,9 @@
 % Hierarchical framework with execution-opportunity coordination (Section IV), intervention feedback, and learning on the coordinated loop.
 \begin{tikzpicture}[>=Stealth,font=\footnotesize,
   blk/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,fill=white},
-  pol/.style={blk,fill=gray!6,text width=1.85cm,minimum height=1.1cm},
+  pol/.style={blk,text width=1.85cm,minimum height=1.1cm},
   crd/.style={blk,draw=actcol,text width=3.05cm,minimum height=0.9cm},
-  exe/.style={blk,fill=exefill,text width=2.45cm,minimum height=0.78cm},
+  exe/.style={blk,text width=2.45cm,minimum height=0.78cm},
   lbl/.style={font=\scriptsize,inner sep=1.5pt},
   arr/.style={->,thick},
   trn/.style={->,thick,densely dashed}]
@@ -31,7 +31,7 @@
   \node[lbl,gray!40!black] (rl) at (11.7,2.75) {execution layer (Section III)};
   \node[draw,gray!70!black,rounded corners=3pt,inner sep=4pt,fit=(r1)(r3)(rl)] (exebox) {};
 
-  \node[blk,fill=gray!14,text width=1.6cm,minimum height=1.1cm] (dyn) at (14.95,0.5) {6-DOF\\dynamics\\on $\SE$};
+  \node[blk,fill=gray!10,text width=1.6cm,minimum height=1.1cm] (dyn) at (14.95,0.5) {6-DOF\\dynamics\\on $\SE$};
 
   % ---------------- decision and execution paths
   \draw[arr] (pi.east) -- node[lbl,above,pos=0.45] {$\ba$} (pi.east -| crdbox.west);
@@ -45,17 +45,21 @@
   \node[lbl,anchor=north west] at ($(pi.north |- top)+(0.06,-0.04)$) {observation $\bo$};
   \draw[arr] (crdbox.north |- top) -- node[lbl,right,pos=0.45] {state $x$} (crdbox.north);
 
-  % ---------------- learning (dashed)
-  \node[blk,fill=gray!6,text width=3.3cm,minimum height=0.85cm] (D) at (5.15,-2.2) {Replay buffer\\$(\bo,\ba,\rtil,\bo',\chi')$};
-  \draw[trn,actcol] (R.south |- crdbox.south) -- node[lbl,right,align=left] {intervention\\feedback $\cI$} (R.south |- D.north);
-  \node[blk,fill=gray!6,text width=1.85cm,minimum height=0.85cm] (Q) at (0,-2.2) {Critics\\$Q_{\vect{\zeta}_{i}}(\bo,\ba)$};
-  \draw[trn] (dyn.south) |- node[lbl,above,pos=0.73] {$\rtil$ and successor of executing $\Cmap(x,\ba)$} (D.east);
-  \draw[trn] ($(pi.east)+(0.45,0)$) |- node[lbl,above,pos=0.75] {proposal $\ba$} ($(D.west)+(0,0.2)$);
+  % ---------------- learning (dashed): reward composition (eq. (33)) and replay of the proposal
+  \node[blk,text width=3.2cm,minimum height=0.85cm] (D) at (3.95,-2.2) {Replay buffer\\$(\bo,\ba,\rtil,\bo',\chi')$};
+  \node[draw,circle,inner sep=0.5pt,minimum size=0.42cm,thick] (S) at (6.8,-2.2) {$+$};
+  \draw[trn,actcol] (R.south |- crdbox.south) -- node[lbl,right,align=left,pos=0.48] {intervention feedback\\$-\cI\,\ind[\Cmap(x,\ba)\neq\ba]$} (S.north);
+  \draw[trn] (dyn.south) |- node[lbl,above,pos=0.72] {$r$, $\bo'$, $\chi'$ of executing $\Cmap(x,\ba)$} (S.east);
+  \node[lbl,anchor=north,align=center] (sh) at ($(S.south)+(0,-0.32)$) {shaping $\gamma\Phi(x')-\Phi(x)$};
+  \draw[trn] (sh.north) -- (S.south);
+  \draw[trn] (S.west) -- node[lbl,above] {$\rtil$} (D.east);
+  \node[blk,text width=1.85cm,minimum height=0.85cm] (Q) at (0,-2.2) {Critics\\$Q_{\vect{\zeta}_{i}}(\bo,\ba)$};
+  \draw[trn] ($(pi.east)+(0.45,0)$) |- node[lbl,right,pos=0.38] {proposal $\ba$} ($(D.west)+(0,0.2)$);
   \draw[trn] ($(D.west)+(0,-0.2)$) -- ($(Q.east)+(0,-0.2)$);
   \draw[trn] (Q.north) -- node[lbl,left] {actor update} (pi.south);
 
   % ---------------- legend
-  \begin{scope}[shift={(2.8,-3.15)}]
+  \begin{scope}[shift={(2.8,-3.45)}]
     \draw[arr] (0,0) -- (0.55,0) node[lbl,right] {decision and execution};
     \draw[arr,actcol] (3.45,0) -- (4.0,0) node[lbl,right,text=black] {coordination};
     \draw[trn] (6.0,0) -- (6.55,0) node[lbl,right] {learning and feedback (training only)};
