@@ -305,8 +305,12 @@ class InfoEnv:
     """What the onboard planners may read: the real environment, except that the target inertia is
     replaced by an isotropic one (constant body rate forecast). Truth never sees this object."""
 
-    def __init__(self, env: T1Env) -> None:
+    def __init__(self, env: T1Env, *, constant_rate_mpc: bool = False) -> None:
         self._env = env
+        if constant_rate_mpc:
+            # Fixed spherical surrogate. Its scale has no effect on Euler rotation.
+            self.target_parameters = SimpleNamespace(mass=env.target_parameters.mass, inertia=np.eye(3))
+            return
         inertia = np.asarray(env.target_parameters.inertia, dtype=np.float64)
         iso = np.eye(3) * float(np.trace(inertia)) / 3.0
         self.target_parameters = SimpleNamespace(**{**vars(env.target_parameters), "inertia": iso}) \
@@ -472,10 +476,11 @@ class T2StageEnv(gym.Env):
                  tumble_rate_deg_s: tuple | None = None, tumble_offset_deg: tuple | None = None,
                  coord_rule: str = "nearest", launch_lead_s: float = STAGE_S, entry_force_fraction: float | None = None,
                  entry_replan_deviation_m: float | None = None, retime_slips: tuple | None = None,
-                 intervention_cost: float = 0.0, entry_order: str = "earliest", retime: str = "fixed") -> None:
+                 intervention_cost: float = 0.0, entry_order: str = "earliest", retime: str = "fixed",
+                 constant_rate_mpc: bool = False) -> None:
         self.geometry = bool(geometry)
         #: round-3 diagnostic D1 (``docs/final_method/ROUND3.md`` section 1); the defaults are the round-2 method
-        if coord_rule not in ("nearest", "launch_first", "window"):
+        if coord_rule not in ("nearest", "launch_first", "window", "candidate_local", "candidate_coverage", "candidate_first"):
             raise ValueError(f"unknown coordination rule {coord_rule!r}")
         self.coord_rule = coord_rule
         #: round-3 training feedback (``ROUND3.md`` section 2): the shaped reward of a corrected decision is lowered by
@@ -526,7 +531,13 @@ class T2StageEnv(gym.Env):
                            **({"tumble_offset_from_z_deg": tuple(float(x) for x in tumble_offset_deg)} if tumble_offset_deg is not None else {}))
             self.base_config = replace(self.base_config, initial=init)
         self.env = T1Env(self.base_config)
-        self.info_env = InfoEnv(self.env)
+        self.constant_rate_mpc = constant_rate_mpc
+        self.info_env = InfoEnv(self.env, constant_rate_mpc=constant_rate_mpc)
+        if constant_rate_mpc:
+            from dynamics.types import SpacecraftParameters
+            controller = self.env.controller
+            proxy = SpacecraftParameters(self.env.target_parameters.mass, self.info_env.target_parameters.inertia)
+            controller.reference_model = replace(controller.reference_model, target_parameters=proxy)
         self.openings, self.seed_base, self.shaping = openings, int(seed_base), bool(shaping)
         self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
         self.obs_dim = OBS_DIM
@@ -577,7 +588,7 @@ class T2StageEnv(gym.Env):
                                   reward=replace(self.base_config.reward, time_cost_per_s=self.mission["time_cost_per_s"],
                                                  delta_v_cost_per_m_s=self.mission["fuel_cost_per_m_s"]))
         self.env.reset(opening)
-        self.info_env = InfoEnv(self.env)
+        self.info_env = InfoEnv(self.env, constant_rate_mpc=self.constant_rate_mpc)
         self.generator = T1PGenerator(planner=LocalStagePlanner(self.env.config.task, self.env.chaser_parameters.mass,
                                                                 PLAN_FORCE_N, horizon_s=STAGE_S, nodes=STAGE_NODES),
                                       bridge=make_window_gstar(self.info_env, elastic=self.window, deadline_margin_s=BRIDGE_DEADLINE_MARGIN_S,
@@ -591,13 +602,18 @@ class T2StageEnv(gym.Env):
         return self.observation(), {"opening": opening, "mission": dict(self.mission)}
 
     # ---------------------------------------------------------------- execution modes
-    def start_direct_gstar(self) -> bool:
+    def start_direct_gstar(self, *, local: bool = False) -> bool:
         """The direct entry (long-range opportunity of the coordination): the entry planner from the current state to the
         entry at the earliest feasible arrival of DIRECT_TAUS_S no later than the latest admissible arrival
         (constant-rate model); flown as any entry transfer (re-planning, re-timing, fallback to hold)."""
 
         g = self.generator
         horizon = self.env.config.max_time_s - BRIDGE_DEADLINE_MARGIN_S - self.env.time_s
+        if local:
+            q, _ = relative_inertial(self.env)
+            if np.linalg.norm(q) > BRIDGE_RANGE_M:
+                return False
+            horizon = min(horizon, max(BRIDGE_TAUS_S))
         for tau in [t for t in DIRECT_TAUS_S if t <= horizon]:
             g.bridge.plan, g.bridge.hold_position = None, None
             g.bridge.decide(self.info_env, tau)
@@ -639,6 +655,22 @@ class T2StageEnv(gym.Env):
         layer and its far-field execution law are switched off for the whole episode."""
         self.generator = None
         return self.env.step(pure=True)
+
+    def step_multistage(self):
+        """Plan a moving-port transfer, else approach along the LOS until the next review."""
+        mode = self.generator.mode
+        stage = "tracking"
+        if mode in ("stage", "hold"):
+            if self.start_direct_gstar():
+                self._bridge = {"t": self.env.time_s, "tau": float(self.generator.bridge.plan["tau_s"])}
+                stage = "transfer"
+            else:
+                stage = "los_approach"
+        # With geometry disabled, this is a radial LOS approach. Bridge and descent
+        # modes ignore this array and execute their previously selected transfer.
+        out = self.step(np.array([1.0, 0.0]))
+        out[-1]["baseline_stage"] = stage
+        return out
 
     def _far_field_force(self):
         g = getattr(self, "generator", None)
@@ -797,20 +829,36 @@ class T2StageEnv(gym.Env):
 
         if own["event"]:
             return done(a)
-        if self.coord_rule == "window":                # ROUND3.md 3.1: one last-window condition for every opportunity
+        if self.coord_rule in ("window", "candidate_local", "candidate_coverage", "candidate_first"):
             if self._last_window():
-                if self.long_entry and self._launch_direct(check_window=False):
+                if self.coord_rule == "window" and self.long_entry and self._launch_direct(check_window=False):
                     rec["kind"] = "launch"
                     return done(a)
                 if opp is not None:
                     budget, used = float(self.mission["budget_m_s"]), float(self.env._delta_v)
-                    ok = [(i, b, d) for i, (b, d) in enumerate(zip(PROBE_GRID, opp["rows"]))
-                          if d["event"] and used + d["dv"] + d.get("dv_entry", 0.0) <= budget]
+                    feasible = [(i, b, d) for i, (b, d) in enumerate(zip(PROBE_GRID, opp["rows"]))
+                                if d["event"] and used + d["dv"] + d.get("dv_entry", 0.0) <= budget]
+                    ok = [row for row in feasible if self.coord_rule == "window" or row[2]["t"] <= STAGE_S]
+                    if self.audit_logging:
+                        rec.update(candidate_within_stage=len(ok), candidate_within_horizon=len(feasible))
                     if ok:
                         best = min(ok, key=lambda c: (float(np.linalg.norm(np.asarray(c[1]) - a)), float(c[2]["t"]), c[0]))
                         self.stats["corrections"] = self.stats.get("corrections", 0) + 1
                         rec.update(kind="correct", a_exec=[float(x) for x in best[1]], alt_t=float(best[2]["t"]), alt_kind=best[2]["kind"])
                         return done(np.asarray(best[1], np.float64))
+                if self.coord_rule != "window" and self.long_entry and self._launch_direct(check_window=False):
+                    rec["kind"] = "launch"
+                    return done(a)
+                if self.coord_rule in ("candidate_coverage", "candidate_first") and opp is not None and feasible:
+                    idx, choice, d = min(feasible, key=lambda row: (
+                        int(np.ceil(row[2]["t"] / STAGE_S)), np.linalg.norm(np.asarray(row[1]) - a), row[2]["t"], row[0]))
+                    self.stats["corrections"] = self.stats.get("corrections", 0) + 1
+                    rec.update(kind="correct", a_exec=list(choice), alt_t=float(d["t"]), alt_kind=d["kind"])
+                    return done(np.asarray(choice, np.float64))
+                if self.audit_logging:
+                    rec["reason"] = "no_admissible_candidate_or_entry"
+            elif self.audit_logging:
+                rec["reason"] = "outside_last_window"
             rec["kind"] = "none"
             return done(a)
         if self.coord_rule == "launch_first" and self.long_entry and self._launch_direct():   # D1: direct entry before correction
@@ -853,8 +901,10 @@ class T2StageEnv(gym.Env):
         q, _ = relative_inertial(self.env)
         period, latest = self._pass_clock()
         ttp = float(frame_now(self.env, q)["time_to_pass_s"])
-        if (not check_window or (ttp <= self.launch_lead_s and float(self.env.time_s) + ttp + period > latest)) \
-                and self.start_direct_gstar():
+        if check_window and not (ttp <= self.launch_lead_s and float(self.env.time_s) + ttp + period > latest):
+            return False
+        launched = self.start_direct_gstar(local=True) if self.coord_rule in ("candidate_local", "candidate_coverage") else self.start_direct_gstar()
+        if launched:
             self.stats["long_entries"] = self.stats.get("long_entries", 0) + 1
             self._bridge = {"t": self.env.time_s, "tau": float(self.generator.bridge.plan["tau_s"])}
             return True
@@ -916,9 +966,19 @@ class T2StageEnv(gym.Env):
         if self.coordination and g.mode in ("stage", "hold"):    # the executor coordinates the intent before it is flown
             a, coord = self._coordinate(a)
             if coord["kind"] == "launch":
+                if self.audit_logging:
+                    q, _ = relative_inertial(e)
+                    launch_state = self.decision_audit(e.time_s, e._delta_v, frame_now(e, q))
+                    launch_state["start_range_m"] = float(np.linalg.norm(q))
+                    launch_state["arrival_tau_s"] = float(self.generator.bridge.plan["tau_s"])
                 out = self._macro_to_end()
                 out[-1].update(coord=coord)
-                if self.shaping and self.intervention_cost and self.coord_rule == "window":   # a launch replaces the proposal
+                if self.audit_logging:
+                    out[-1]["decision_audit"] = {**launch_state, "macro_end": "entry",
+                                                 "true_mode_event_t": float(launch_state["t_start"])}
+                    if out[2] or out[3]:
+                        out[-1].update(self.episode_audit())
+                if self.shaping and self.intervention_cost and self.coord_rule in ("window", "candidate_local", "candidate_coverage", "candidate_first"):   # a launch replaces the proposal
                     out = (out[0], out[1] - self.intervention_cost, *out[2:])
                 return out
         q, v = relative_inertial(e)
@@ -960,7 +1020,7 @@ class T2StageEnv(gym.Env):
         if self.shaping:
             phi1 = 0.0 if terminated else self._phi()
             shaped = reward + GAMMA_STAGE * phi1 - phi0
-            replaced = ("correct", "launch") if self.coord_rule == "window" else ("correct",)
+            replaced = ("correct", "launch") if self.coord_rule in ("window", "candidate_local", "candidate_coverage", "candidate_first") else ("correct",)
             if self.intervention_cost and coord is not None and coord.get("kind") in replaced:
                 shaped -= self.intervention_cost
         if g.mode in ("bridge", "descent"):

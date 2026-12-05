@@ -36,9 +36,10 @@ def run_episode(env, opening, act, record=None):
         initial = {'q': q.tolist(), 'v': v.tolist(), 'rotation': target.rotation.tolist(),
                    'omega': target.omega.tolist(), 'axis': list(env.env.config.task.approach_axis)}
     while not done:
-        a = act(env, obs)
-        obs, r, term, trunc, i = env.step(a); done = term or trunc; ret += i['true_reward']
-        decisions.append({'a': np.asarray(a).tolist(), 't': i['time_s'], 'mode': i['mode'], 'held': i['held'], 'range_m': i['range_m'],
+        a = act(env, obs) if act is not None else None
+        obs, r, term, trunc, i = env.step(a) if a is not None else env.step_multistage(); done = term or trunc; ret += i['true_reward']
+        decisions.append({'a': None if a is None else np.asarray(a).tolist(),
+                          **({'baseline_stage': i['baseline_stage']} if 'baseline_stage' in i else {}), 't': i['time_s'], 'mode': i['mode'], 'held': i['held'], 'range_m': i['range_m'],
                           'planned_dv': i['planned_dv'], 'executed_dv': i['executed_dv'], 'event': i['event'],
                           **({'coord': i['coord']} if i.get('coord') is not None else {}), **i.get('decision_audit', {})})
     s = env.stats
@@ -82,10 +83,14 @@ def screen_job(job):
     if file.exists(): return json.loads(file.read_text(encoding='utf-8'))
     from env.t2_stage import T2StageEnv
     if policy != 'pure':
-        action, geometry = fixed_intent(policy)
-        env = T2StageEnv(openings=[opening], shaping=False, geometry=geometry)
+        if policy == 'multistage_mpc':
+            geometry, actor = False, None
+        else:
+            action, geometry = fixed_intent(policy)
+            actor = lambda e, o: action
+        env = T2StageEnv(openings=[opening], shaping=False, geometry=geometry, **job.get('env', {}))
         env.audit_logging = bool(job.get('audit', False))
-        res = run_episode(env, opening, lambda e, o: action)
+        res = run_episode(env, opening, actor)
         res.update(policy=policy, geometry=geometry, entries_lost=env.stats.get('entries_lost', 0),
                    window_recoveries=env.generator.bridge.recovery_log)
         dump(file, res); return res
@@ -105,9 +110,9 @@ def screen_job(job):
     dump(file, res); return res
 
 
-def screen(out, ops, policies, workers, audit=False):
+def screen(out, ops, policies, workers, audit=False, env=None):
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [dict(opening=o, label=p, out=str(out), audit=audit) for p in policies for o in ops]
+    jobs = [dict(opening=o, label=p, out=str(out), audit=audit, env=env or {}) for p in policies for o in ops]
     with ProcessPoolExecutor(workers) as pool:
         for f in as_completed([pool.submit(guarded_screen, j) for j in jobs]):
             r = f.result(); print(json.dumps({k: r.get(k) for k in STAGE_EVAL_KEYS}, default=str), flush=True)
@@ -133,7 +138,7 @@ def exec_config_of(checkpoint) -> dict:
         raise ValueError(f'{checkpoint}: not a round-2 run (first-draft models load at science 72a8d41)')
     return {**{k: bool(d[k]) for k in EXEC_KEYS}, 'extended_lattice': bool(d.get('extended_lattice', False)),
             'coord_rule': d.get('coord_rule', 'nearest'), 'launch_lead_s': float(d.get('launch_lead_s', 16.0)),
-            'retime': d.get('retime', 'fixed')}
+            'retime': d.get('retime', 'fixed'), **{k: d[k] for k in ('retime_slips', 'constant_rate_mpc') if k in d}}
 
 
 def load_checkpoint(checkpoint):

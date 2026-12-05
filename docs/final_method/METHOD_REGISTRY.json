@@ -82,8 +82,8 @@
    "color": "#d35400",
    "extended_lattice": false,
    "coord_rule": "launch_first",
-   "launch_lead_s": 32.0,
-   "intervention_cost": 0.0
+   "launch_lead_s": 32,
+   "intervention_cost": 0
   },
   "ECC_V3B": {
    "display": "ECC v3 (rule + intervention cost)",
@@ -98,8 +98,8 @@
    "color": "#e67e22",
    "extended_lattice": false,
    "coord_rule": "launch_first",
-   "launch_lead_s": 32.0,
-   "intervention_cost": 2.0
+   "launch_lead_s": 32,
+   "intervention_cost": 2
   },
   "ECC_NC3": {
    "display": "ECC v3 w/o critical-window correction",
@@ -114,8 +114,8 @@
    "color": "#7f8c8d",
    "extended_lattice": false,
    "coord_rule": "nearest",
-   "launch_lead_s": 32.0,
-   "intervention_cost": 0.0
+   "launch_lead_s": 32,
+   "intervention_cost": 0
   },
   "ECC_V4": {
    "display": "ECC v4 (window-integrated)",
@@ -130,8 +130,8 @@
    "color": "#c0392b",
    "extended_lattice": false,
    "coord_rule": "window",
-   "launch_lead_s": 48.0,
-   "intervention_cost": 2.0,
+   "launch_lead_s": 48,
+   "intervention_cost": 2,
    "retime": "window"
   },
   "ECC_V4F": {
@@ -147,9 +147,28 @@
    "color": "#a04000",
    "extended_lattice": false,
    "coord_rule": "window",
-   "launch_lead_s": 48.0,
-   "intervention_cost": 2.0,
+   "launch_lead_s": 48,
+   "intervention_cost": 2,
    "retime": "fixed"
+  },
+  "ECC_R4": {
+   "display": "R4 ECC",
+   "algo": "sac",
+   "coordination": true,
+   "correction": true,
+   "long_entry": true,
+   "potential": "opportunity",
+   "geometry": true,
+   "window": true,
+   "role": "ROUND4 candidate coordination, provisional until frozen-policy checks",
+   "color": "#a04000",
+   "extended_lattice": false,
+   "coord_rule": "candidate_coverage",
+   "launch_lead_s": 48,
+   "intervention_cost": 2,
+   "retime": "fixed",
+   "constant_rate_mpc": true,
+   "retime_slips": []
   }
  },
  "eval_switches": {
@@ -213,8 +232,8 @@
    ],
    "env": {
     "deadline_s": [
-     120.0,
-     140.0
+     120,
+     140
     ]
    },
    "role": "generalization, evaluation only (FORMAL.md section 10): the formal final models on the formal test openings"
@@ -228,8 +247,8 @@
    ],
    "env": {
     "tumble_offset_deg": [
-     20.0,
-     40.0
+     20,
+     40
     ]
    },
    "role": "generalization, evaluation only (FORMAL.md section 10): the formal final models on the formal test openings"
@@ -260,7 +279,7 @@
     "ECC"
    ],
    "env": {
-    "launch_lead_s": 32.0
+    "launch_lead_s": 32
    },
    "role": "round-3 diagnostic D1 (ROUND3.md section 1), evaluation only on the round-2 formal models"
   },
@@ -288,11 +307,11 @@
      3.3
     ],
     "retime_slips": [
-     2.0,
-     4.0,
-     8.0,
-     12.0,
-     16.0
+     2,
+     4,
+     8,
+     12,
+     16
     ]
    },
    "role": "round-3 diagnostic D1 (ROUND3.md section 1), evaluation only on the round-2 formal models"
@@ -378,11 +397,11 @@
     ],
     "entry_order": "aligned",
     "retime_slips": [
-     2.0,
-     4.0,
-     8.0,
-     12.0,
-     16.0
+     2,
+     4,
+     8,
+     12,
+     16
     ]
    },
    "role": "round-3 diagnostic D2 (ROUND3.md section 2), evaluation only on the round-2 formal models"
@@ -423,6 +442,251 @@
     ]
    },
    "role": "round-3 dev B check (ROUND3.md section 3.3), evaluation only on the dev3 models"
+  },
+  "r4_legacy": {
+   "display": "r4_legacy",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {},
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_legacy_hs": {
+   "display": "r4_legacy_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_information": {
+   "display": "r4_information",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_information_hs": {
+   "display": "r4_information_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_no_delay": {
+   "display": "r4_no_delay",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": []
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_no_delay_hs": {
+   "display": "r4_no_delay_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_within": {
+   "display": "r4_within",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "coord_rule": "candidate_local"
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_within_hs": {
+   "display": "r4_within_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "coord_rule": "candidate_local",
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_coverage": {
+   "display": "r4_coverage",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "coord_rule": "candidate_coverage"
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_coverage_hs": {
+   "display": "r4_coverage_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "coord_rule": "candidate_coverage",
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_wide": {
+   "display": "r4_wide",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "coord_rule": "candidate_first"
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_wide_hs": {
+   "display": "r4_wide_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": [],
+    "coord_rule": "candidate_first",
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_coverage_fixed": {
+   "display": "r4_coverage_fixed",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "coord_rule": "candidate_coverage"
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_coverage_fixed_hs": {
+   "display": "r4_coverage_fixed_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "coord_rule": "candidate_coverage",
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_within_fixed": {
+   "display": "r4_within_fixed",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "coord_rule": "candidate_local"
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_within_fixed_hs": {
+   "display": "r4_within_fixed_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "coord_rule": "candidate_local",
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_wide_fixed": {
+   "display": "r4_wide_fixed",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "coord_rule": "candidate_first"
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_wide_fixed_hs": {
+   "display": "r4_wide_fixed_hs",
+   "applies_to": [
+    "ECC_V4F"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "coord_rule": "candidate_first",
+    "tumble_rate_deg_s": [
+     2.7,
+     3.3
+    ]
+   },
+   "role": "ROUND4 frozen-policy diagnostic"
+  },
+  "r4_reference": {
+   "display": "R4 shared executor",
+   "applies_to": [
+    "ECC_V4F",
+    "SAC_MPC"
+   ],
+   "env": {
+    "constant_rate_mpc": true,
+    "retime_slips": []
+   },
+   "role": "R4 short-trained reference, same test-time MPC information"
   }
  },
  "fixed": {
@@ -437,19 +701,23 @@
   "b_10": {
    "display": "Fixed intent (1, 0) without rotation guidance",
    "role": "RWG check: the same closing intent along the line of sight (geometry off), no learning"
+  },
+  "multistage_mpc": {
+   "display": "Multistage planning–MPC",
+   "role": "moving-port transfer, LOS fallback and MPC tracking"
   }
  },
  "protocol": {
   "workers": 2,
-  "updates_per_transition": 2.0,
+  "updates_per_transition": 2,
   "task": {
    "deadline_s": [
-    140.0,
-    200.0
+    140,
+    200
    ],
-   "budget_m_s": 3.0,
+   "budget_m_s": 3,
    "time_cost_per_s": 0.1,
-   "fuel_cost_per_m_s": 10.0
+   "fuel_cost_per_m_s": 10
   },
   "reserved": {
    "dev_block": "294000-299999",
@@ -682,6 +950,76 @@
     "readout": "formal",
     "fine_cases": true,
     "authorised_by": "docs/final_method/ROUND3.md section 5 (round-3 formal run; collab RUN_R3_FORMAL)"
+   },
+   "diag4": {
+    "steps": 3000,
+    "seeds": [
+     40
+    ],
+    "eval_openings": "296400-296423",
+    "trained": [
+     "ECC_V4F"
+    ],
+    "models_from": "dev3",
+    "eval_switches": [
+     "r4_legacy",
+     "r4_legacy_hs",
+     "r4_information",
+     "r4_information_hs",
+     "r4_no_delay",
+     "r4_no_delay_hs",
+     "r4_within",
+     "r4_within_hs",
+     "r4_coverage",
+     "r4_coverage_hs",
+     "r4_wide",
+     "r4_wide_hs",
+     "r4_coverage_fixed",
+     "r4_coverage_fixed_hs",
+     "r4_within_fixed",
+     "r4_within_fixed_hs",
+     "r4_wide_fixed",
+     "r4_wide_fixed_hs"
+    ],
+    "fixed": [
+     "multistage_mpc"
+    ],
+    "fixed_env": {
+     "constant_rate_mpc": true,
+     "retime_slips": []
+    },
+    "authorised_by": "ROUND4 development screening only"
+   },
+   "dev4": {
+    "steps": 3000,
+    "seeds": [
+     40
+    ],
+    "eval_openings": "296424-296487",
+    "trained": [
+     "ECC_R4"
+    ],
+    "eval_switches": [],
+    "fixed": [],
+    "authorised_by": "ROUND4: one development run"
+   },
+   "dev4_reference": {
+    "steps": 3000,
+    "seeds": [
+     40
+    ],
+    "eval_openings": "296424-296487",
+    "trained": [
+     "ECC_V4F",
+     "SAC_MPC"
+    ],
+    "models_from": "dev3",
+    "shares_openings_with": "dev4",
+    "eval_switches": [
+     "r4_reference"
+    ],
+    "fixed": [],
+    "authorised_by": "matched 3000-decision historical models, evaluation only"
    }
   }
  }

@@ -59,7 +59,8 @@ ENV_KEYS = {'geometry': None, 'window': None, 'coordination': None, 'correction'
 
 def env_kwargs(config: dict) -> dict:
     """``T2StageEnv`` keyword arguments of a registered trained configuration."""
-    return {k: config.get(k, default) for k, default in ENV_KEYS.items()}
+    return {**{k: config.get(k, default) for k, default in ENV_KEYS.items()},
+            **{k: config[k] for k in ('retime_slips', 'constant_rate_mpc') if k in config}}
 
 
 def stage_slots(stage: dict) -> dict:
@@ -91,6 +92,8 @@ def _forbidden_eval(stage: str) -> set:
     bad = set(block(p['reserved']['never_reuse']['openings']))
     own = p['stages'].get(stage, {}).get('models_from')
     for k, v in p['stages'].items():
+        if v.get('shares_openings_with') == stage or p['stages'].get(stage, {}).get('shares_openings_with') == k:
+            continue
         if k != stage and k != own and v.get('models_from') != stage and not (own and v.get('models_from') == own):
             bad |= set(block(v['eval_openings']))
     return bad
@@ -99,6 +102,8 @@ def _forbidden_eval(stage: str) -> set:
 # ---------------------------------------------------------------------- train / eval / screen
 def cmd_train(a):
     reg = registry(); st = stage_of(a.stage)
+    if a.stage in ('diag4', 'dev4_reference'):
+        raise SystemExit('evaluation-only R4 stage')
     if a.config not in reg['trained']:
         raise SystemExit(f'{a.config} is not a registered trained configuration: {sorted(reg["trained"])}')
     c = reg['trained'][a.config]
@@ -211,7 +216,7 @@ def cmd_screen(a):
     if a.verify_existing:
         verify_existing(output, a.verify_existing, ops, a.policy)
     from experiments.t2 import screen
-    screen(output, ops, [a.policy], int(a.workers), audit=True)
+    screen(output, ops, [a.policy], int(a.workers), audit=True, env=st.get('fixed_env'))
 
 
 # ---------------------------------------------------------------------- trajectories (case figures)

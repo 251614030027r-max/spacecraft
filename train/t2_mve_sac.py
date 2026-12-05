@@ -17,6 +17,7 @@ Every run writes TensorBoard logs (``<run>/tb``; ``docs/final_method/ROUND2.md``
 """
 from __future__ import annotations
 
+from collections import Counter, defaultdict, deque
 import json
 import subprocess
 import time
@@ -201,13 +202,17 @@ def worker(conn, rank: int, seed: int, env_kwargs: dict, audit_logging: bool = F
         action = conn.recv()
         if isinstance(action, str):
             break
+        accepts_proposal = env.generator.mode in ('stage', 'hold')
         next_obs, reward, term, trunc, info = env.step(action)
+        coord = info.get('coord') or {}
+        decision = {'accepts_proposal': accepts_proposal, 'kind': coord.get('kind'),
+                    'own_event': bool(coord.get('own_event'))}
         if term or trunc:                         # the episode's executor statistics (logging only)
             st = env.stats or {}
             info['exec_stats'] = {**{k: st.get(k, 0) for k in ('stages', 'holds', 'rejected', 'bridge_attempts', 'rate_limited',
                                                                'entries_lost', 'corrections', 'long_entries')},
                                   'window_recoveries': int(getattr(env.generator.bridge, 'recoveries', 0)) if env.generator is not None else 0}
-        transition = (obs, next_obs, np.asarray(action, np.float32), float(reward), bool(term), bool(trunc), _slim(info))
+        transition = (obs, next_obs, np.asarray(action, np.float32), float(reward), bool(term), bool(trunc), dict(_slim(info), decision=decision))
         obs = env.reset()[0] if (term or trunc) else next_obs
     conn.close()
 
@@ -221,16 +226,51 @@ class TrainingLog:
     number and does not change the run."""
 
     def __init__(self, path: Path):
-        from collections import deque
         from torch.utils.tensorboard import SummaryWriter
         self.writer = SummaryWriter(log_dir=str(path))
         self.recent = deque(maxlen=TB_WINDOW)
         self.updates_logged = 0
+        self.decisions = 0
+        self.worker_counts = defaultdict(Counter)
+        self.recent_returns = deque(maxlen=TB_WINDOW)
+        self.recent_coord = deque(maxlen=TB_WINDOW)
+
+    def transition(self, worker: int, decision: dict) -> None:
+        counts = self.worker_counts[worker]
+        counts['transitions'] += 1
+        if not decision['accepts_proposal']:
+            counts['executor_only'] += 1
+            return
+        self.decisions += 1
+        counts['proposals'] += 1
+        kind = decision['kind']
+        if kind is None:
+            return
+        if kind not in ('keep', 'none', 'correct', 'launch'):
+            raise ValueError(f'unknown coordination decision: {kind}')
+        counts[kind] += 1
+        counts['applicable'] += 1
+        counts['own_event'] += int(decision['own_event'])
+        self.writer.add_scalar('decision/replaced', int(kind in ('correct', 'launch')), self.decisions)
+        self.writer.add_scalar('decision/candidate', int(kind == 'correct'), self.decisions)
+        self.writer.add_scalar('decision/direct', int(kind == 'launch'), self.decisions)
+        self.writer.add_scalar('decision/proposal_event', int(decision['own_event']), self.decisions)
+
+    def end_counts(self, worker: int) -> dict:
+        return dict(self.worker_counts.pop(worker))
+
 
     def episode(self, step: int, ep: dict) -> None:
         w, st = self.writer, ep.get('exec_stats') or {}
         captured = float(ep.get('event') == 'success')
         self.recent.append(captured)
+        self.recent_returns.append(float(ep['return_true']))
+        self.recent_coord.append(ep.get('decision_counts', {}))
+        w.add_scalar(f'rolling/true_return_{TB_WINDOW}', sum(self.recent_returns) / len(self.recent_returns), step)
+        denominator = sum(row.get('applicable', 0) for row in self.recent_coord)
+        if denominator:
+            replacements = sum(row.get('correct', 0) + row.get('launch', 0) for row in self.recent_coord)
+            w.add_scalar(f'rolling/intervention_rate_{TB_WINDOW}', replacements / denominator, step)
         w.add_scalar('episode/capture', captured, step)
         w.add_scalar('episode/outcome', OUTCOME_CODE.get(ep.get('event'), -4), step)
         w.add_scalar('episode/return_true', float(ep['return_true']), step)
@@ -300,6 +340,8 @@ def train(out: Path, algo: str, seed: int, steps: int, workers: int, env_kwargs:
         (out / 'model_stats.json').write_text(json.dumps(model.model_stats), encoding='utf-8')
 
     active = list(pipes)
+    bounded_dispatch = (manifest_extra or {}).get('final_stage') in ('dev4', 'formal4')
+    issued = 0
     while active:
         for conn in wait(active):
             transition, obs = conn.recv()
@@ -310,19 +352,21 @@ def train(out: Path, algo: str, seed: int, steps: int, workers: int, env_kwargs:
                 info = dict(info, **({'TimeLimit.truncated': True} if trunc and not term else {}))
                 model.replay_buffer.add(o[None], o1[None], act[None], np.array([r]), np.array([done]), [info])
                 model.num_timesteps += 1; order.append(w_)
+                log.transition(w_, info['decision'])
                 ret_true[w_] = ret_true.get(w_, 0.0) + float(info.get('true_reward') or 0.0); ret_shaped[w_] = ret_shaped.get(w_, 0.0) + float(r)
                 if done:
-                    episodes.append({'steps': int(model.num_timesteps), 'worker': w_, **{k: info.get(k) for k in ('event', 'time_s', 'delta_v', 'mission')},
+                    episodes.append({'steps': int(model.num_timesteps), 'decision_steps': log.decisions,
+                                     'decision_counts': log.end_counts(w_), 'worker': w_, **{k: info.get(k) for k in ('event', 'time_s', 'delta_v', 'mission')},
                                      'return_true': ret_true.pop(w_, 0.0), 'return_shaped': ret_shaped.pop(w_, 0.0),
                                      **({'exec_stats': info['exec_stats']} if info.get('exec_stats') is not None else {}),
                                      **{k: info[k] for k in ('min_margins', 'terminal') if k in info}})
-                    log.episode(int(model.num_timesteps), episodes[-1])
+                    log.episode(log.decisions, episodes[-1])
                 if model.num_timesteps >= model.learning_starts:
                     model.train(gradient_steps=model.gradient_steps, batch_size=model.batch_size)
                     log.updates(int(model.num_timesteps), model.model_stats)
                 if model.num_timesteps % HEARTBEAT_EVERY == 0:
                     progress()
-            if model.num_timesteps >= steps:
+            if model.num_timesteps >= steps or (bounded_dispatch and issued >= steps):
                 conn.send('stop'); active.remove(conn); continue
             if model.num_timesteps < model.learning_starts:
                 action = rng.uniform(-1.0, 1.0, size=2).astype(np.float32)
@@ -331,11 +375,15 @@ def train(out: Path, algo: str, seed: int, steps: int, workers: int, env_kwargs:
             else:
                 action = model.predict(obs, deterministic=False)[0]
             conn.send(action)
+            issued += 1
     for p in procs:
         p.join(timeout=60)
+    if bounded_dispatch and not (issued == model.num_timesteps == log.decisions == steps):
+        raise RuntimeError(f'R4 count mismatch: {issued=} stored={model.num_timesteps} decisions={log.decisions} {steps=}')
     model.save(out / 'final')
     model.save(out / 'checkpoints' / f'step_{int(model.num_timesteps)}')
     progress()
     log.close()
     (out / 'finished.json').write_text(json.dumps({'steps': int(model.num_timesteps), 'updates': int(model._n_updates), 'wall_s': time.time() - t0,
+                                                   'decisions': log.decisions, 'actions_issued': issued,
                                                    'worker_order': order, 'replay': model.replay_buffer.model_counts}), encoding='utf-8')
