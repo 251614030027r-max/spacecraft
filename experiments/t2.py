@@ -26,7 +26,7 @@ def dump(path, x):
     tmp.replace(path)
 
 
-def run_episode(env, opening, act, record=None):
+def run_episode(env, opening, act, record=None, *, proposal_audit=False):
     obs, info = env.reset(options={'opening': opening}); done = False; ret = 0.; t0 = time.time(); decisions = []
     initial = {}
     if env.audit_logging:
@@ -37,8 +37,17 @@ def run_episode(env, opening, act, record=None):
                    'omega': target.omega.tolist(), 'axis': list(env.env.config.task.approach_axis)}
     while not done:
         a = act(env, obs) if act is not None else None
+        own = None
+        if a is not None and proposal_audit and not env.coordination and env.generator.mode in ('stage', 'hold'):
+            from env.t2_probe import ExecutorProbe
+            if env.prober is None:
+                env.prober = ExecutorProbe(env)
+            own = int(env.prober.probe_intent(a, *env._probe_args())['event'])
         obs, r, term, trunc, i = env.step(a) if a is not None else env.step_multistage(); done = term or trunc; ret += i['true_reward']
+        if i.get('coord') is not None:
+            own = i['coord'].get('own_event')
         decisions.append({'a': None if a is None else np.asarray(a).tolist(),
+                          **({'proposal_opportunity': own} if own is not None else {}),
                           **({'baseline_stage': i['baseline_stage']} if 'baseline_stage' in i else {}), 't': i['time_s'], 'mode': i['mode'], 'held': i['held'], 'range_m': i['range_m'],
                           'planned_dv': i['planned_dv'], 'executed_dv': i['executed_dv'], 'event': i['event'],
                           **({'coord': i['coord']} if i.get('coord') is not None else {}), **i.get('decision_audit', {})})
@@ -82,6 +91,11 @@ def screen_job(job):
     file = Path(out) / f'{policy}_{opening}.json'
     if file.exists(): return json.loads(file.read_text(encoding='utf-8'))
     from env.t2_stage import T2StageEnv
+    if policy == 'geometry_mpc':
+        from env.geometry_mpc import run_geometric_mpc
+        result = run_geometric_mpc(opening, job.get('env', {}))
+        dump(file, result)
+        return result
     if policy != 'pure':
         if policy == 'multistage_mpc':
             geometry, actor = False, None
@@ -138,7 +152,7 @@ def exec_config_of(checkpoint) -> dict:
         raise ValueError(f'{checkpoint}: not a round-2 run (first-draft models load at science 72a8d41)')
     return {**{k: bool(d[k]) for k in EXEC_KEYS}, 'extended_lattice': bool(d.get('extended_lattice', False)),
             'coord_rule': d.get('coord_rule', 'nearest'), 'launch_lead_s': float(d.get('launch_lead_s', 16.0)),
-            'retime': d.get('retime', 'fixed'), **{k: d[k] for k in ('retime_slips', 'constant_rate_mpc') if k in d}}
+            'retime': d.get('retime', 'fixed'), **{k: d[k] for k in ('retime_slips', 'constant_rate_mpc', 'gravity_second_moment') if k in d}}
 
 
 def load_checkpoint(checkpoint):
@@ -157,14 +171,16 @@ def eval_job(job):
     cfg = {**exec_config_of(checkpoint), **(job.get('env') or {})}     # registered evaluation switches on top
     env = T2StageEnv(openings=[opening], shaping=False, **cfg)
     env.audit_logging = bool(job.get('audit', False))
-    res = run_episode(env, opening, lambda e, o: model.predict(o, deterministic=True)[0])
+    res = run_episode(env, opening, lambda e, o: model.predict(o, deterministic=True)[0],
+                      proposal_audit=job.get('proposal_audit', False))
     res.update(policy=label, checkpoint=str(checkpoint), exec_config=cfg, entries_lost=env.stats.get('entries_lost', 0),
                window_recoveries=env.generator.bridge.recovery_log); dump(file, res); return res
 
 
-def evaluate(out, checkpoint, label, ops, workers, env=None, audit=False):
+def evaluate(out, checkpoint, label, ops, workers, env=None, audit=False, *, proposal_audit=False):
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [dict(opening=o, checkpoint=str(checkpoint), label=label, out=str(out), env=env, audit=audit) for o in ops]
+    jobs = [dict(opening=o, checkpoint=str(checkpoint), label=label, out=str(out), env=env, audit=audit,
+                 proposal_audit=proposal_audit) for o in ops]
     with ProcessPoolExecutor(workers) as pool:
         for f in as_completed([pool.submit(guarded_eval, j) for j in jobs]):
             r = f.result(); print(json.dumps({k: r.get(k) for k in STAGE_EVAL_KEYS}, default=str), flush=True)

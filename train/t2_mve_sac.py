@@ -243,6 +243,9 @@ class TrainingLog:
             return
         self.decisions += 1
         counts['proposals'] += 1
+        first = counts['proposals'] == 1
+        if decision.get('uniform', False):
+            counts['uniform_proposals'] += 1
         kind = decision['kind']
         if kind is None:
             return
@@ -250,6 +253,8 @@ class TrainingLog:
             raise ValueError(f'unknown coordination decision: {kind}')
         counts[kind] += 1
         counts['applicable'] += 1
+        if first and kind == 'launch':
+            counts['first_launch'] += 1
         counts['own_event'] += int(decision['own_event'])
         self.writer.add_scalar('decision/replaced', int(kind in ('correct', 'launch')), self.decisions)
         self.writer.add_scalar('decision/candidate', int(kind == 'correct'), self.decisions)
@@ -271,6 +276,10 @@ class TrainingLog:
         if denominator:
             replacements = sum(row.get('correct', 0) + row.get('launch', 0) for row in self.recent_coord)
             w.add_scalar(f'rolling/intervention_rate_{TB_WINDOW}', replacements / denominator, step)
+            w.add_scalar(f'rolling/proposal_opportunity_rate_{TB_WINDOW}', sum(row.get('own_event', 0) for row in self.recent_coord) / denominator, step)
+            w.add_scalar('episode/first_launch', ep['decision_counts'].get('first_launch', 0), step)
+            if not sum(ep['decision_counts'].get(k, 0) for k in ('correct', 'launch')):
+                w.add_scalar('episode/no_replacement_capture', captured, step)
         w.add_scalar('episode/capture', captured, step)
         w.add_scalar('episode/outcome', OUTCOME_CODE.get(ep.get('event'), -4), step)
         w.add_scalar('episode/return_true', float(ep['return_true']), step)
@@ -342,6 +351,8 @@ def train(out: Path, algo: str, seed: int, steps: int, workers: int, env_kwargs:
     active = list(pipes)
     bounded_dispatch = (manifest_extra or {}).get('final_stage') in ('dev4', 'formal4')
     issued = 0
+    uniform_by_worker = {}
+    checkpoints = set((manifest_extra or {}).get('checkpoint_steps', ())) - {0, steps}
     while active:
         for conn in wait(active):
             transition, obs = conn.recv()
@@ -352,7 +363,7 @@ def train(out: Path, algo: str, seed: int, steps: int, workers: int, env_kwargs:
                 info = dict(info, **({'TimeLimit.truncated': True} if trunc and not term else {}))
                 model.replay_buffer.add(o[None], o1[None], act[None], np.array([r]), np.array([done]), [info])
                 model.num_timesteps += 1; order.append(w_)
-                log.transition(w_, info['decision'])
+                log.transition(w_, dict(info['decision'], uniform=uniform_by_worker[w_]))
                 ret_true[w_] = ret_true.get(w_, 0.0) + float(info.get('true_reward') or 0.0); ret_shaped[w_] = ret_shaped.get(w_, 0.0) + float(r)
                 if done:
                     episodes.append({'steps': int(model.num_timesteps), 'decision_steps': log.decisions,
@@ -364,11 +375,15 @@ def train(out: Path, algo: str, seed: int, steps: int, workers: int, env_kwargs:
                 if model.num_timesteps >= model.learning_starts:
                     model.train(gradient_steps=model.gradient_steps, batch_size=model.batch_size)
                     log.updates(int(model.num_timesteps), model.model_stats)
+                if model.num_timesteps in checkpoints:
+                    model.save(out / 'checkpoints' / f'step_{model.num_timesteps}')
                 if model.num_timesteps % HEARTBEAT_EVERY == 0:
                     progress()
             if model.num_timesteps >= steps or (bounded_dispatch and issued >= steps):
                 conn.send('stop'); active.remove(conn); continue
-            if model.num_timesteps < model.learning_starts:
+            uniform = (issued if bounded_dispatch else model.num_timesteps) < model.learning_starts
+            uniform_by_worker[w_] = uniform
+            if uniform:
                 action = rng.uniform(-1.0, 1.0, size=2).astype(np.float32)
             elif noise_rng is not None:
                 action = td3_exploration_action(model, obs, noise_rng)

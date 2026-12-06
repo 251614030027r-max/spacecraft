@@ -477,7 +477,7 @@ class T2StageEnv(gym.Env):
                  coord_rule: str = "nearest", launch_lead_s: float = STAGE_S, entry_force_fraction: float | None = None,
                  entry_replan_deviation_m: float | None = None, retime_slips: tuple | None = None,
                  intervention_cost: float = 0.0, entry_order: str = "earliest", retime: str = "fixed",
-                 constant_rate_mpc: bool = False) -> None:
+                 constant_rate_mpc: bool = False, gravity_second_moment: bool = True) -> None:
         self.geometry = bool(geometry)
         #: round-3 diagnostic D1 (``docs/final_method/ROUND3.md`` section 1); the defaults are the round-2 method
         if coord_rule not in ("nearest", "launch_first", "window", "candidate_local", "candidate_coverage", "candidate_first"):
@@ -524,7 +524,7 @@ class T2StageEnv(gym.Env):
         if deadline_s is not None:
             mission = replace(mission, deadline_s=tuple(float(x) for x in deadline_s))
         self.mission_distribution = mission
-        self.base_config = t2_env_config()
+        self.base_config = replace(t2_env_config(), include_second_moment=gravity_second_moment)
         if tumble_rate_deg_s is not None or tumble_offset_deg is not None:
             init = self.base_config.initial
             init = replace(init, **({"tumble_rate_deg_s": tuple(float(x) for x in tumble_rate_deg_s)} if tumble_rate_deg_s is not None else {}),
@@ -594,7 +594,15 @@ class T2StageEnv(gym.Env):
                                       bridge=make_window_gstar(self.info_env, elastic=self.window, deadline_margin_s=BRIDGE_DEADLINE_MARGIN_S,
                                                                **self.entry_kwargs),
                                       mass=self.env.chaser_parameters.mass, replan_deviation_m=STAGE_DEVIATION_HOLD_M)
+        self.execution_plans = {}
+        if self.env.audit_timing:
+            self._measure_planner(self.generator.planner, "stage")
+            self._measure_planner(self.generator.bridge.planner, "entry")
+            self._measure_planner(self.generator.bridge.reserve_planner, "entry_reserve")
         self._bridge = None
+        self.last_violations = None
+        self.env.audit_timing = self.constant_rate_mpc and self.audit_logging
+        self.env.command_wall_s = 0.0
         self.prober = None                     # the opportunity evaluation's planner instances are built per episode
         self._opp = None
         self.return_true = 0.0
@@ -602,6 +610,21 @@ class T2StageEnv(gym.Env):
         return self.observation(), {"opening": opening, "mission": dict(self.mission)}
 
     # ---------------------------------------------------------------- execution modes
+    def _measure_planner(self, planner, name):
+        from time import perf_counter
+        solve = planner.solve
+        record = self.execution_plans[name] = {"calls": 0, "wall_s": 0.0}
+
+        def measured(*args, **kwargs):
+            started = perf_counter()
+            record["calls"] += 1
+            try:
+                return solve(*args, **kwargs)
+            finally:
+                record["wall_s"] += perf_counter() - started
+
+        planner.solve = measured
+
     def start_direct_gstar(self, *, local: bool = False) -> bool:
         """The direct entry (long-range opportunity of the coordination): the entry planner from the current state to the
         entry at the earliest feasible arrival of DIRECT_TAUS_S no later than the latest admissible arrival
@@ -719,6 +742,7 @@ class T2StageEnv(gym.Env):
                 self._close_bridge("lost")
         r, term, trunc, info = self.env.step(reference=self._reference)
         event = info.get("event")
+        self.last_violations = info.get("violations")
         if event is None and self.env._delta_v >= self.mission["budget_m_s"]:
             event = "resource_exhausted"; r -= self.env.config.reward.timeout_penalty
         if event is None:
@@ -815,6 +839,7 @@ class T2StageEnv(gym.Env):
         rec = {"a": [float(x) for x in a], "own_event": int(own["event"]), "own_t": float(own["t"]), "kind": "keep"}
         if self.audit_logging:
             rec["own_kind"], rec["own_dv"] = own["kind"], float(own["dv"])
+            rec["probe_entry_solves"] = int(own.get("solves", 0)) + sum(d.get("solves", 0) for d in (opp["rows"] if opp else ()))
             if opp is not None:
                 rec["cands"] = [
                     {"b": [float(x) for x in b], "event": int(d["event"]), "kind": d["kind"], "t": float(d["t"]),
@@ -940,6 +965,14 @@ class T2StageEnv(gym.Env):
 
         return {
             "budget_m_s": float(self.mission["budget_m_s"]),
+            "violations": self.last_violations,
+            "planning_calls": {"stage_requests": int(self.stats["stages"]),
+                               "entry_requests": len(self.generator.bridge.plan_wall_s),
+                               "mpc": max(self.env._control_steps - self.far_field_controls, 0),
+                               **{name+"_solves": stats["calls"] for name, stats in self.execution_plans.items()}},
+            "planning_detail": self.execution_plans,
+            "entry_planning_wall_s": sum(self.generator.bridge.plan_wall_s),
+            "command_wall_s": self.env.command_wall_s,
             "min_margins": dict(self.env._min_margins),
             "terminal": audit_metrics(self.env.metrics())["terminal"],
         }

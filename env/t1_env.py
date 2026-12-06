@@ -70,6 +70,7 @@ class T1EnvConfig:
     max_force_per_axis_n: float = 2.0
     max_torque_per_axis_nm: float = 0.6
     include_j2: bool = True
+    include_second_moment: bool = True
     solver_rtol: float = 1.0e-7
     solver_atol: float = 1.0e-9
     horizon_steps: int = 35
@@ -108,7 +109,7 @@ class T1Env:
         c = self.config
         self.target_parameters = t1_target_parameters()
         self.chaser_parameters = chaser_parameters()
-        self._gravity = GravityOptions(include_j2=c.include_j2)
+        self._gravity = GravityOptions(include_j2=c.include_j2, include_second_moment=c.include_second_moment)
         self._solver = RK45Settings(rtol=c.solver_rtol, atol=c.solver_atol, max_step=c.dt_s)
         self.mpc_config = t1_mpc_config(c)
         reference_model = RelativePredictionModel(
@@ -161,6 +162,8 @@ class T1Env:
     audit_controls = False
     #: read-only per-control-step record (case figures, ``traj --fine``): a list to append to, or None
     audit_trace = None
+    audit_full_state = False
+    audit_timing = False
 
     def metrics(self) -> T1Metrics:
         assert self.target_state is not None and self.chaser_state is not None
@@ -270,6 +273,9 @@ class T1Env:
             self._last_reference = waypoint.copy()
             relative = relative_state(self.target_state, self.chaser_state)
             try:
+                if self.audit_timing:
+                    from time import perf_counter
+                    started = perf_counter()
                 wrench, diagnostics = self.controller.command(
                     relative_to_vector(relative),
                     target_state=self.target_state,
@@ -278,6 +284,8 @@ class T1Env:
                     external_reference_path=path,
                     terminal_latched=bool(m_before.mouth_region),
                 )
+                if self.audit_timing:
+                    self.command_wall_s += perf_counter() - started
                 limits = np.array([*([c.max_torque_per_axis_nm] * 3), *([c.max_force_per_axis_n] * 3)])
                 wrench = np.clip(np.asarray(wrench, dtype=np.float64), -limits, limits)
                 self._fallbacks += int(diagnostics.used_zero_fallback)
@@ -312,6 +320,12 @@ class T1Env:
             if self.audit_trace is not None:
                 self.audit_trace.append({"t": self.time_s, "force_n": wrench[3:].tolist(), "torque_nm": wrench[:3].tolist(),
                                          "delta_v": self._delta_v, **audit_metrics(m)})
+                if self.audit_full_state:
+                    for label, body in (("chaser", self.chaser_state), ("target", self.target_state)):
+                        self.audit_trace[-1][label] = {
+                            "p_eci": body.position.tolist(), "v_eci": (body.rotation @ body.velocity).tolist(),
+                            "rotation": body.rotation.tolist(), "omega_body": body.omega.tolist()}
+
             self._capture_streak = (
                 self._capture_streak + 1 if (m.instantaneous_capture and not m.hard_violation) else 0
             )

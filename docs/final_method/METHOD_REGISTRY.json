@@ -152,7 +152,7 @@
    "retime": "fixed"
   },
   "ECC_R4": {
-   "display": "R4 ECC",
+   "display": "ECC (R4)",
    "algo": "sac",
    "coordination": true,
    "correction": true,
@@ -160,15 +160,48 @@
    "potential": "opportunity",
    "geometry": true,
    "window": true,
-   "role": "ROUND4 candidate coordination, provisional until frozen-policy checks",
+   "role": "R3 V4F coordination under final shared executor",
    "color": "#a04000",
    "extended_lattice": false,
-   "coord_rule": "candidate_coverage",
+   "coord_rule": "window",
    "launch_lead_s": 48,
    "intervention_cost": 2,
    "retime": "fixed",
    "constant_rate_mpc": true,
-   "retime_slips": []
+   "retime_slips": [],
+   "gravity_second_moment": false
+  },
+  "SAC_MPC_R4": {
+   "display": "SAC–MPC (R4)",
+   "algo": "sac",
+   "coordination": false,
+   "correction": false,
+   "long_entry": false,
+   "potential": "opportunity",
+   "geometry": true,
+   "window": true,
+   "role": "w/o feedback: the policy's intent is flown as proposed (same executor, network, reward)",
+   "color": "#eb6834",
+   "extended_lattice": false,
+   "constant_rate_mpc": true,
+   "retime_slips": [],
+   "gravity_second_moment": false
+  },
+  "TD3_MPC_R4": {
+   "display": "TD3–MPC (R4)",
+   "algo": "td3",
+   "coordination": false,
+   "correction": false,
+   "long_entry": false,
+   "potential": "opportunity",
+   "geometry": true,
+   "window": true,
+   "role": "matched deterministic actor-critic baseline (TD3 standard configuration)",
+   "color": "#0072b2",
+   "extended_lattice": false,
+   "constant_rate_mpc": true,
+   "retime_slips": [],
+   "gravity_second_moment": false
   }
  },
  "eval_switches": {
@@ -199,7 +232,9 @@
    "applies_to": [
     "ECC",
     "SAC_MPC",
-    "ECC_V4F"
+    "ECC_V4F",
+    "ECC_R4",
+    "SAC_MPC_R4"
    ],
    "env": {
     "tumble_rate_deg_s": [
@@ -214,7 +249,9 @@
    "applies_to": [
     "ECC",
     "SAC_MPC",
-    "ECC_V4F"
+    "ECC_V4F",
+    "ECC_R4",
+    "SAC_MPC_R4"
    ],
    "env": {
     "tumble_rate_deg_s": [
@@ -243,7 +280,9 @@
    "applies_to": [
     "ECC",
     "SAC_MPC",
-    "ECC_V4F"
+    "ECC_V4F",
+    "ECC_R4",
+    "SAC_MPC_R4"
    ],
    "env": {
     "tumble_offset_deg": [
@@ -705,6 +744,10 @@
   "multistage_mpc": {
    "display": "Multistage planning–MPC",
    "role": "moving-port transfer, LOS fallback and MPC tracking"
+  },
+  "geometry_mpc": {
+   "display": "Geometric multistage MPC",
+   "role": "fixed LOS staging, acquisition and rotating-port descent; no variable-arrival planning"
   }
  },
  "protocol": {
@@ -1001,7 +1044,14 @@
     ],
     "eval_switches": [],
     "fixed": [],
-    "authorised_by": "ROUND4: one development run"
+    "authorised_by": "ROUND4: one development run",
+    "checkpoint_steps": [
+     0,
+     16,
+     32,
+     64,
+     3000
+    ]
    },
    "dev4_reference": {
     "steps": 3000,
@@ -1020,6 +1070,110 @@
     ],
     "fixed": [],
     "authorised_by": "matched 3000-decision historical models, evaluation only"
+   },
+   "formal4": {
+    "steps": 8000,
+    "seeds": [
+     60,
+     61,
+     62
+    ],
+    "eval_openings": "303000-303191",
+    "trained": [
+     "ECC",
+     "SAC_MPC",
+     "TD3_MPC"
+    ],
+    "variants": {
+     "ECC": [
+      "ECC_R4"
+     ],
+     "SAC_MPC": [
+      "SAC_MPC_R4"
+     ],
+     "TD3_MPC": [
+      "TD3_MPC_R4"
+     ]
+    },
+    "fixed": [
+     "geometry_mpc",
+     "c_10_0",
+     "b_10"
+    ],
+    "fixed_env": {
+     "constant_rate_mpc": true,
+     "gravity_second_moment": false,
+     "retime_slips": []
+    },
+    "eval_switches": [
+     "gen_spin_low",
+     "gen_spin_high",
+     "gen_nutation"
+    ],
+    "readout": "formal",
+    "fine_cases": true,
+    "authorised_by": "ROUND4 and RUN_R4_FINAL; separate user authorisation required to execute",
+    "checkpoint_steps": [
+     0,
+     200,
+     1000,
+     3000,
+     5000,
+     8000
+    ],
+    "validation_stage": "validate4"
+   },
+   "validate4": {
+    "models_from": "formal4",
+    "steps": 8000,
+    "seeds": [
+     60,
+     61,
+     62
+    ],
+    "eval_openings": "303300-303331",
+    "trained": [
+     "ECC",
+     "SAC_MPC",
+     "TD3_MPC"
+    ],
+    "variants": {
+     "ECC": [
+      "ECC_R4"
+     ],
+     "SAC_MPC": [
+      "SAC_MPC_R4"
+     ],
+     "TD3_MPC": [
+      "TD3_MPC_R4"
+     ]
+    },
+    "fixed": [],
+    "checkpoint_steps": [
+     0,
+     200,
+     1000,
+     3000,
+     5000,
+     8000
+    ],
+    "authorised_by": "RUN_R4_FINAL independent validation; not for model selection"
+   },
+   "baseline4": {
+    "models_from": "formal4",
+    "steps": 8000,
+    "seeds": [],
+    "trained": [],
+    "fixed": [
+     "geometry_mpc"
+    ],
+    "fixed_env": {
+     "constant_rate_mpc": true,
+     "gravity_second_moment": false,
+     "retime_slips": []
+    },
+    "eval_openings": "296508-296515",
+    "authorised_by": "development geometry MPC screening only"
    }
   }
  }

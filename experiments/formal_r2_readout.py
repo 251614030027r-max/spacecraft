@@ -28,7 +28,7 @@ DRAWS = 10_000
 RNG_SEED = 20261121
 FIXED_SEED = 'fixed'
 #: FORMAL.md section 2: (a, b) paired comparisons, in reporting order
-COMPARISONS = [('ECC', 'SAC_MPC'), ('ECC', 'TD3_MPC'), ('ECC', 'pure'), ('ECC', 'ECC_NO_CORE'), ('ECC_NO_CORE', 'SAC_MPC'),
+COMPARISONS = [('ECC', 'SAC_MPC'), ('ECC', 'TD3_MPC'), ('ECC', 'pure'), ('ECC', 'geometry_mpc'), ('ECC', 'ECC_NO_CORE'), ('ECC_NO_CORE', 'SAC_MPC'),
                ('ECC', 'ECC+rigid_entry'), ('c_10_0', 'b_10'),
                # round-3 formal (ROUND3.md section 5): robustness conditions, ECC against SAC-MPC on the same models' switch
                *[(f'ECC+{c}', f'SAC_MPC+{c}') for c in ('gen_spin_low', 'gen_spin_high', 'gen_nutation')]]
@@ -47,6 +47,10 @@ def _episode(path: Path) -> dict | None:
     coords = [d['coord'] for d in dec if d.get('coord')]
     omega = (r.get('initial') or {}).get('omega')
     return {'event': r['event'], 'return': float(r['return']), 'time_s': float(r['time_s']), 'delta_v': float(r['delta_v']),
+            'episode_wall_s': r.get('wall_s'), 'violations': r.get('violations'),
+            'planning_calls': r.get('planning_calls') or {}, 'command_wall_s': r.get('command_wall_s'),
+            'entry_planning_wall_s': r.get('entry_planning_wall_s'),
+            'probe_entry_solves': sum(c.get('probe_entry_solves', 0) for c in coords),
             'deadline_s': float(r['mission']['deadline_s']),
             'spin_deg_s': float(np.degrees(np.linalg.norm(omega))) if omega is not None else None,
             'corrections': int(r.get('corrections', 0)), 'long_entries': int(r.get('long_entries', 0)),
@@ -242,7 +246,7 @@ def compute(rows) -> list[dict]:
 
 
 def safety(rows) -> list[dict]:
-    return [{'arm': k[0], 'seed': k[1], 'opening': k[2], 'descent_correction_before': r['descent_correction']}
+    return [{'arm': k[0], 'seed': k[1], 'opening': k[2], 'descent_correction_before': r['descent_correction'], 'violations': r.get('violations')}
             for k, r in sorted(rows.items()) if r['event'] == 'unsafe']
 
 
@@ -300,6 +304,22 @@ def write_all(root, out: Path, stage: str = 'formal') -> dict:
     comps = [c for c in COMPARISONS if c[0] in arms and c[1] in arms]
     pairs = {f'{a} vs {b}': {m: paired(rows, a, b, m) for m in ('capture', 'return', 'time_s', 'delta_v')} for a, b in comps}
     case = cases(rows, str(stage_of(stage)['seeds'][0]), replacements=bool(stage_of(stage).get('fine_cases')))
+    candidate = None
+    if stage == 'formal4':
+        from experiments import r4_readout
+        for metric, result in pairs.get('ECC vs geometry_mpc', {}).items():
+            if result is not None:
+                result.update(r4_readout.shared_opening_ci(rows, 'ECC', 'geometry_mpc', metric))
+        seed = str(case['seed'])
+        if case['case_A_typical'] is None:
+            case['case_A_typical'] = next((o for o in ops if rows['ECC', seed, o]['event'] == 'success'
+                                           and not (rows['ECC', seed, o]['corrections'] + rows['ECC', seed, o]['long_entries'])), None)
+        if case['case_B_correction'] is None:
+            case['case_B_correction'] = next((o for o in ops if rows['ECC', seed, o]['event'] == 'success'
+                                              and rows['ECC', seed, o]['corrections'] + rows['ECC', seed, o]['long_entries'] > 0
+                                              and rows['SAC_MPC', seed, o]['event'] != 'success'), None)
+        candidate = r4_readout.candidate_case(root, slots['ECC'], stage_of(stage)['seeds'], ops)
+        (out / 'CANDIDATE_CASE.json').write_text(json.dumps(candidate, indent=1), encoding='utf-8')
     main = [{'arm': a, 'seed': s, **v} for a in arms for s, v in outcomes[a]['per_seed'].items()] + \
            [{'arm': a, 'seed': 'pooled', **outcomes[a]['pooled']} for a in arms]
     write_csv(out / 'MAIN_TABLE.csv', main)
@@ -307,10 +327,33 @@ def write_all(root, out: Path, stage: str = 'formal') -> dict:
                                                                     for f in v if f not in ('a', 'b', 'metric')}}
                                    for k, d in pairs.items() for m, v in d.items() if v is not None])
     write_csv(out / 'EPISODES_WIDE.csv', wide(rows, ops))
-    write_csv(out / 'TRAINING_CURVES.csv', training_curves(root, stage))
+    if stage == 'formal4':
+        raw_curves, curve_summary = r4_readout.training_curves(root, slots)
+        write_csv(out / 'TRAINING_CURVES.csv', raw_curves)
+        write_csv(out / 'TRAINING_CURVES_SUMMARY.csv', curve_summary)
+        if stage_of(stage).get('validation_stage'):
+            write_csv(out / 'CHECKPOINT_VALIDATION.csv', r4_readout.validation_curves(root, slots))
+    else:
+        write_csv(out / 'TRAINING_CURVES.csv', training_curves(root, stage))
     write_csv(out / 'COORDINATION_USAGE.csv', coordination_usage(rows))
     write_csv(out / 'STRATIFIED.csv', stratified(rows, ops))
-    write_csv(out / 'COMPUTE.csv', compute(rows))
+    costs = compute(rows)
+    if stage == 'formal4':
+        for arm in arms:
+            elapsed = [r['episode_wall_s'] for (label, _, _), r in rows.items()
+                       if label == arm and r['episode_wall_s'] is not None]
+            if elapsed:
+                observed = [r for (label, _, _), r in rows.items() if label == arm]
+                counts = Counter()
+                for item in observed:
+                    counts.update(item['planning_calls'])
+                costs.append({'arm': arm, 'probe_entry_solves': sum(r['probe_entry_solves'] for r in observed),
+                              'entry_planning_wall_s': sum(r['entry_planning_wall_s'] or 0 for r in observed),
+                              'command_wall_s': sum(r['command_wall_s'] or 0 for r in observed), **counts,
+                              'episode_count': len(elapsed),
+                              'episode_wall_median_s': float(np.median(elapsed)),
+                              'episode_wall_p95_s': float(np.quantile(elapsed, 0.95))})
+    write_csv(out / 'COMPUTE.csv', costs)
     (out / 'SAFETY.json').write_text(json.dumps(safety(rows), indent=1), encoding='utf-8')
     (out / 'CASES.json').write_text(json.dumps(case, indent=1), encoding='utf-8')
     curve = None
@@ -319,6 +362,7 @@ def write_all(root, out: Path, stage: str = 'formal') -> dict:
         write_csv(out / 'SPIN_CURVE.csv', curve)
         write_csv(out / 'EPISODES_LONG.csv', episodes_long(rows))
     readout = {'stage': stage, 'openings': f'{ops[0]}-{ops[-1]}', 'slots': slots, 'missing_or_error': missing,
+               **({'candidate_case': candidate} if stage == 'formal4' else {}),
                'outcomes': outcomes, 'paired': pairs, 'cases': case, **({'spin_curve': curve} if curve is not None else {})}
     (out / 'READOUT.json').write_text(json.dumps(readout, indent=1), encoding='utf-8')
     return readout

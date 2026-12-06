@@ -60,7 +60,7 @@ ENV_KEYS = {'geometry': None, 'window': None, 'coordination': None, 'correction'
 def env_kwargs(config: dict) -> dict:
     """``T2StageEnv`` keyword arguments of a registered trained configuration."""
     return {**{k: config.get(k, default) for k, default in ENV_KEYS.items()},
-            **{k: config[k] for k in ('retime_slips', 'constant_rate_mpc') if k in config}}
+            **{k: config[k] for k in ('retime_slips', 'constant_rate_mpc', 'gravity_second_moment') if k in config}}
 
 
 def stage_slots(stage: dict) -> dict:
@@ -102,7 +102,7 @@ def _forbidden_eval(stage: str) -> set:
 # ---------------------------------------------------------------------- train / eval / screen
 def cmd_train(a):
     reg = registry(); st = stage_of(a.stage)
-    if a.stage in ('diag4', 'dev4_reference'):
+    if a.stage in ('diag4', 'dev4_reference', 'validate4', 'baseline4'):
         raise SystemExit('evaluation-only R4 stage')
     if a.config not in reg['trained']:
         raise SystemExit(f'{a.config} is not a registered trained configuration: {sorted(reg["trained"])}')
@@ -120,7 +120,8 @@ def cmd_train(a):
     train(out, c['algo'], int(a.seed), steps, int(a.workers or reg['protocol']['workers']), env_kwargs(c), a.smoke_steps is not None,
           updates_per_transition=float(reg['protocol']['updates_per_transition']),
           manifest_extra={'final_config': a.config, 'final_stage': a.stage,
-                          'final_registry_sha256': hashlib.sha256(REGISTRY.read_bytes()).hexdigest()},
+                          'final_registry_sha256': hashlib.sha256(REGISTRY.read_bytes()).hexdigest(),
+                          **({'checkpoint_steps': st['checkpoint_steps']} if 'checkpoint_steps' in st else {})},
           audit_logging=False)
     verify_manifest(json.loads((out / 'manifest.json').read_text(encoding='utf-8')), a.config)
 
@@ -200,11 +201,24 @@ def cmd_eval(a):
     ops = checked_openings(a, st, smoke)
     env = switch_env(st, config, a.switch)
     label = f'{config}_s{seed}' + (f'_{a.switch}' if a.switch else '')
-    output = result_directory(a.output, 'C', label)
+    checkpoint_step = getattr(a, 'checkpoint_step', None)
+    if a.stage == 'validate4':
+        if smoke or checkpoint_step not in st['checkpoint_steps'] or a.switch is not None:
+            raise SystemExit('validate4 requires a registered checkpoint and no evaluation switch')
+        ck = run / 'checkpoints' / f'step_{checkpoint_step}.zip'
+        if not ck.is_file():
+            raise SystemExit(f'missing registered checkpoint: {ck}')
+        label += f'_step{checkpoint_step}'
+    elif checkpoint_step is not None:
+        raise SystemExit('intermediate checkpoints are evaluated only in validate4')
+    else:
+        ck = final_model(run)
+    output = result_directory(a.output, 'V' if a.stage == 'validate4' else 'C', label)
     if a.verify_existing:
         verify_existing(output, a.verify_existing, ops, label)
     from experiments.t2 import evaluate
-    evaluate(output, str(final_model(run)), label, ops, int(a.workers), env=env, audit=True)
+    evaluate(output, str(ck), label, ops, int(a.workers), env=env, audit=True,
+             **({'proposal_audit': True} if a.stage == 'validate4' else {}))
 
 
 def cmd_screen(a):
@@ -226,7 +240,7 @@ def fly(opening: int, name: str, src: str, env_override: dict | None = None, fin
     import time
     import torch; torch.set_num_threads(1)
     from env.t1_p_stage import relative_inertial
-    from env.t2_stage import T2StageEnv, angle_deg, frame_now
+    from env.t2_stage import T2StageEnv, angle_deg, frame_now, spin_frame
     from experiments.t2 import exec_config_of, load_checkpoint
     model = None
     if src == 'pure':
@@ -237,6 +251,9 @@ def fly(opening: int, name: str, src: str, env_override: dict | None = None, fin
         model = load_checkpoint(ck)
     env.audit_logging = True
     env.env.audit_controls = True
+    if fine and src != 'pure':
+        manifest = json.loads((Path(src) / 'manifest.json').read_text(encoding='utf-8'))
+        env.env.audit_full_state = manifest.get('final_stage') in ('dev4', 'formal4')
     trace = env.env.audit_trace = [] if fine else None     # every 0.1 s control step (read-only)
     obs, _ = env.reset(options={'opening': opening})
     axis = np.asarray(env.env.config.task.approach_axis); rows, decisions = [], []
@@ -268,11 +285,19 @@ def fly(opening: int, name: str, src: str, env_override: dict | None = None, fin
             decisions[-1].update(i.get('decision_audit', {}))
             if i.get('coord') is not None:
                 decisions[-1]['coord'] = i['coord']
+    if trace is not None and env.env.audit_full_state:
+        for row in trace:
+            target, chaser = row['target'], row['chaser']
+            frame = spin_frame(np.asarray(target['rotation']), np.asarray(target['omega_body']),
+                               np.asarray(chaser['p_eci']) - target['p_eci'], axis)
+            row['phase_deg'] = float(np.degrees(frame['phase_rad']))
+            row['lat_err_deg'] = float(frame['lat_err_deg'])
     return {'opening': opening, 'entry': name, 'source': src, 'env_override': env_override, 'event': event, 'return': ret,
             'time_s': env.env.time_s, 'delta_v': env.env._delta_v, 'mission': env.mission,
             'entries_lost': env.stats.get('entries_lost', 0) if env.stats else 0,
             'window_recoveries': getattr(env.generator.bridge, 'recovery_log', []) if env.generator is not None else [],
             'approach_axis': axis.tolist(), 'decisions': decisions, 'rows': rows, 'wall_s': time.perf_counter() - t0,
+            **(env.episode_audit() if env.env.audit_full_state else {}),
             **({'trace': trace} if fine else {})}
 
 
@@ -384,14 +409,14 @@ def check_stage(root, stage: str) -> dict:
               'screens': {}, 'errors': []}
     ops = block(st['eval_openings'])
 
-    def check_group(folder, label):
+    def check_group(folder, label, openings=ops):
         files = [p for r in R.roots for p in (r / folder / label).glob('*.json')]
         names = [p.name for p in files]
         actual = set(names)
-        expected = {f'{label}_{o}.json' for o in ops}
+        expected = {f'{label}_{o}.json' for o in openings}
         report['errors'].extend(f'unexpected: {R.rel(p)}' for p in files if p.name not in expected)
         report['errors'].extend(f'duplicate in several roots: {folder}/{label}/{n}' for n in sorted(actual) if names.count(n) > 1)
-        report['evaluations' if folder == 'C' else 'screens'][label] = {'files': len(actual & expected), 'expected': len(expected)}
+        report['screens' if folder == 'S' else 'evaluations'][label] = {'files': len(actual & expected), 'expected': len(expected)}
 
     report['conditional_not_run'] = []
     for slot in st['trained']:
@@ -412,6 +437,12 @@ def check_stage(root, stage: str) -> dict:
             elif not any((run / 'tb').glob('events.out.tfevents.*')):
                 report['missing_tensorboard'].append(run.name)
             check_group('C', f'{config}_s{seed}')
+            if st.get('validation_stage'):
+                v = stage_of(st['validation_stage'])
+                for step in v['checkpoint_steps']:
+                    if not (run / 'checkpoints' / f'step_{step}.zip').is_file():
+                        report['errors'].append(f'missing checkpoint: {run.name}/step_{step}.zip')
+                    check_group('V', f'{config}_s{seed}_step{step}', block(v['eval_openings']))
             for sw in st.get('eval_switches', []):
                 if config in registry()['eval_switches'][sw]['applies_to']:
                     check_group('C', f'{config}_s{seed}_{sw}')
@@ -524,6 +555,11 @@ def pack(stage: str, root, out: Path) -> dict:
         table = [{'arm': a, 'seed': s, 'config': readout['slots'].get(a, a), **v} for a, o in readout['outcomes'].items()
                  for s, v in o['per_seed'].items()]
         cmds = _case_commands(R, readout['cases'], readout['slots'], fine=bool(stage_of(stage).get('fine_cases')))
+        candidate = readout.get('candidate_case')
+        if candidate:
+            run = R.find('B', f"TRAIN_{readout['slots']['ECC']}_s{candidate['seed']}")
+            cmds.append(f"python -B -m experiments.final traj --entry ECC_candidate=\"{run}\" "
+                        f"--openings {candidate['opening']} --output <OUT>/traj --fine")
         (out / 'CASE_COMMANDS.txt').write_text('\n'.join(cmds) + '\n', encoding='utf-8')
         cap = readout['paired'].get('ECC vs SAC_MPC', {}).get('capture')
         if cap:
@@ -549,12 +585,15 @@ def pack(stage: str, root, out: Path) -> dict:
                 shutil.copy2(run / name, dst / name)
         for ev in (run / 'tb').glob('events.out.tfevents.*'):
             shutil.copy2(ev, dst / 'tb' / ev.name)
-    raw = [*R.glob('C/*/*.json'), *R.glob('S/*/*.json')]
+    raw = [*R.glob('C/*/*.json'), *R.glob('S/*/*.json'), *R.glob('V/*/*.json')]
     rows_ = [f'{sha256(f)}  {R.rel(f)}\n' for f in raw]
     for run in R.glob('B/TRAIN_*'):
         if (run / 'manifest.json').is_file():
             digest, source = model_hash(run)
             rows_.append(f'{digest}  {R.rel(run / "final.zip")}' + ('' if source == 'final.zip' else '  (recorded)') + '\n')
+            if stage_of(stage).get('validation_stage'):
+                for checkpoint in sorted((run / 'checkpoints').glob('step_*.zip')):
+                    rows_.append(f'{sha256(checkpoint)}  {R.rel(checkpoint)}\n')
     (out / 'RAW_SHA256SUMS').write_text(''.join(rows_), encoding='utf-8')
     (out / 'RESULT.md').write_text(_result_md(stage, table, extra, resolved, R), encoding='utf-8')
     files = sorted(f for f in out.rglob('*') if f.is_file() and f.name != 'SHA256SUMS')
@@ -591,6 +630,7 @@ def main():
     e.add_argument('--output', required=True); e.add_argument('--workers', type=int, default=4); e.add_argument('--openings')
     e.add_argument('--switch', help='registered evaluation switch of the stage')
     e.add_argument('--verify-existing', type=Path)
+    e.add_argument('--checkpoint-step', type=int)
     c = s.add_parser('screen'); c.add_argument('--stage', required=True); c.add_argument('--policy', required=True); c.add_argument('--output', required=True)
     c.add_argument('--workers', type=int, default=4); c.add_argument('--openings'); c.add_argument('--verify-existing', type=Path)
     j = s.add_parser('traj'); j.add_argument('--entry', action='append', required=True); j.add_argument('--openings', required=True)
