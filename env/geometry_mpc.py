@@ -5,7 +5,7 @@ from dynamics.lie import so3_exp
 from env.t1_gstar import GStarPlan
 from env.t1_n_task import T1N_KAPPA
 from env.t1_p_stage import relative_inertial
-from env.t2_stage import STAGE_S, T2StageEnv, _safe_stage_end, angle_deg, d_authority
+from env.t2_stage import BRIDGE_RANGE_M, STAGE_S, T2StageEnv, _safe_stage_end, angle_deg, d_authority
 
 
 class GeometricReference:
@@ -54,9 +54,9 @@ class GeometricReference:
             self.phase = "descend"
         elif metrics.range_m <= 8.5 and los_angle <= 18 and tracking_error <= 0.23:
             self.phase = "descend"
-        elif self.phase in ("acquire", "descend") and metrics.range_m <= 9.5 and los_angle <= 50:
+        elif self.phase in ("acquire", "descend") and metrics.range_m <= BRIDGE_RANGE_M and los_angle <= 50:
             self.phase = "acquire"
-        elif metrics.range_m <= 8.8 and angle_deg(q, target.rotation @ so3_exp(5.0 * target.omega) @ axis) <= 24:
+        elif metrics.range_m <= BRIDGE_RANGE_M and angle_deg(q, target.rotation @ so3_exp(5.0 * target.omega) @ axis) <= 24:
             self.phase = "acquire"
         else:
             self.phase = "approach"
