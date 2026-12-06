@@ -5,7 +5,7 @@ from dynamics.lie import so3_exp
 from env.t1_gstar import GStarPlan
 from env.t1_n_task import T1N_KAPPA
 from env.t1_p_stage import relative_inertial
-from env.t2_stage import T2StageEnv, angle_deg
+from env.t2_stage import STAGE_S, T2StageEnv, _safe_stage_end, angle_deg, d_authority
 
 
 class GeometricReference:
@@ -14,6 +14,33 @@ class GeometricReference:
     def __init__(self):
         self.phase = "approach"
         self.descent = GStarPlan(tau_s=0.0, kappa=T1N_KAPPA)
+        self.stage_solves = 0
+
+    def plan_approach(self, stage_env):
+        env = stage_env.env
+        g = stage_env.generator
+        q, v = relative_inertial(env)
+        t = env.target_state
+        los = q / np.linalg.norm(q)
+        omega = t.rotation @ t.omega
+        pole = omega / max(np.linalg.norm(omega), 1.e-12)
+        port = t.rotation @ env.config.task.approach_axis
+        cosine = float(np.clip(port @ pole, -1, 1))
+        azimuth = los - float(los @ pole) * pole
+        norm = np.linalg.norm(azimuth)
+        direction = los if norm <= 1.e-9 else cosine * pole + np.sqrt(1 - cosine**2) * azimuth / norm
+        target = (7.8 * direction - q) / STAGE_S
+        target *= min(1.0, 0.20 / max(np.linalg.norm(target), 1.e-12))
+        change = target - v
+        limit = 2 * d_authority(g.mass) / STAGE_S
+        vel = v + change * min(1.0, limit / max(np.linalg.norm(change), 1.e-12))
+        vel, _ = _safe_stage_end(q, v, vel, STAGE_S, env.config.task)
+        self.stage_solves += 1
+        plan = g.planner.solve(q, v, q + (v + vel) * STAGE_S / 2, vel)
+        if plan["feasible"]:
+            g.mode, g.plan, g.plan_start_s, g.hold_position = "stage", plan, env.time_s, None
+        else:
+            g._enter_hold(stage_env.info_env, "hold:geometry_rejected")
 
     def update(self, env, metrics):
         q, v = relative_inertial(env)
@@ -35,27 +62,12 @@ class GeometricReference:
             self.phase = "approach"
 
     def __call__(self, env, metrics):
-        target = env.target_state
         task = env.config.task
-        dt = env.config.dt_s
         count = env.mpc_config.horizon_steps + 1
         if self.phase == "descend":
             path = self.descent._descent_path(env, metrics, count)
-        elif self.phase == "acquire":
-            path = np.repeat((7.6 * np.asarray(task.approach_axis))[:, None], count, axis=1)
         else:
-            q, _ = relative_inertial(env)
-            los = q / np.linalg.norm(q)
-            omega = target.rotation @ target.omega
-            pole = omega / max(np.linalg.norm(omega), 1.e-12)
-            port = target.rotation @ task.approach_axis
-            cosine = float(np.clip(port @ pole, -1, 1))
-            azimuth = los - float(los @ pole) * pole
-            norm = np.linalg.norm(azimuth)
-            direction = los if norm <= 1.e-9 else cosine * pole + np.sqrt(1 - cosine**2) * azimuth / norm
-            waypoint = 7.8 * direction
-            path = np.column_stack([(target.rotation @ so3_exp(j * dt * target.omega)).T @ waypoint
-                                    for j in range(count)])
+            path = np.repeat((7.6 * np.asarray(task.approach_axis))[:, None], count, axis=1)
         return path[:, 0].copy(), path
 
 
@@ -68,12 +80,12 @@ def run_geometric_mpc(opening, options):
     env.reset(options={"opening": opening})
     t1 = env.env
     t1.audit_timing = True
-    env.generator = None
     ref = GeometricReference()
     phases = Counter()
     start = perf_counter()
     reward, event = 0., None
     transitions = []
+    next_stage_time = 0.
     while event is None:
         t = t1.time_s
         prior = ref.phase
@@ -81,7 +93,14 @@ def run_geometric_mpc(opening, options):
         phases[ref.phase] += 1
         if prior != ref.phase or not transitions:
             transitions.append({"t": t, "phase": ref.phase})
-        value, _, _, info = t1.step(reference=ref)
+        if ref.phase == "approach":
+            if prior != ref.phase or t >= next_stage_time - 1.e-8:
+                ref.plan_approach(env)
+                next_stage_time = t + STAGE_S
+            value, _, _, info = t1.step(reference=env._reference)
+        else:
+            env.generator.mode = "bridge"
+            value, _, _, info = t1.step(reference=ref)
         reward += value
         event = info["event"]
         if event is None and t1._delta_v >= env.mission["budget_m_s"]:
@@ -90,6 +109,7 @@ def run_geometric_mpc(opening, options):
     return {"opening": opening, "event": event, "return": reward, "time_s": t1.time_s, "delta_v": t1._delta_v,
             "wall_s": perf_counter()-start, "mission": env.mission, "phases": dict(phases), "phase_transitions": transitions,
             "violations": info.get("violations"), "min_margins": t1.summary()["min_margins"],
-            "planning_calls": {"mpc": t1.summary()["control_steps"], "variable_arrival_planner": 0},
+            "planning_calls": {"mpc": t1.summary()["control_steps"] - env.far_field_controls,
+                               "stage_solves": ref.stage_solves, "variable_arrival_planner": 0},
             "command_wall_s": t1.command_wall_s,
             "terminal": audit_metrics(t1.metrics())["terminal"]}
