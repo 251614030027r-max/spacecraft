@@ -9,8 +9,7 @@ from train.t2_mve_sac import TrainingLog
 def test_formal4_pack_with_shared_openings(tmp_path, monkeypatch):
     registry = final.registry()
     stage = registry['protocol']['stages']['formal4']
-    stage.update(seeds=[7, 8], eval_openings='294300-294301', steps=4, eval_switches=[])
-    registry['protocol']['stages']['validate4'].update(seeds=[7, 8], eval_openings='294302-294303', checkpoint_steps=[0,4])
+    stage.update(seeds=[7, 8], eval_openings='294300-294301', steps=4, eval_switches=[], checkpoint_steps=[0,4])
     monkeypatch.setattr(final, 'registry', lambda: registry)
     root = tmp_path/'synthetic'
     out = tmp_path/'packet'
@@ -43,11 +42,6 @@ def test_formal4_pack_with_shared_openings(tmp_path, monkeypatch):
                 ck = run/'checkpoints'/f'step_{step}.zip'
                 ck.parent.mkdir(exist_ok=True)
                 ck.write_bytes(b'fixture')
-                label_v = f'{label}_step{step}'
-                for opening in (294302,294303):
-                    row = dict(_result('success',0), opening=opening)
-                    row['decisions'][0]['proposal_opportunity'] = 1
-                    write(root/'V'/label_v,f'{label_v}_{opening}.json',row)
             log.close()
             write(run,'episodes.json',episodes)
     for policy in stage['fixed']:
@@ -59,7 +53,7 @@ def test_formal4_pack_with_shared_openings(tmp_path, monkeypatch):
     assert readout['cases']['case_A_typical'] == 294300
     assert readout['cases']['case_B_correction'] == 294301
     assert json.loads((out/'CANDIDATE_CASE.json').read_text())['opening'] == 294301
-    assert (out/'CHECKPOINT_VALIDATION.csv').is_file()
+    assert not (out/'CHECKPOINT_VALIDATION.csv').exists()
     with (out/'TRAINING_CURVES_SUMMARY.csv').open() as stream:
         rows = list(csv.DictReader(stream))
     assert {row['config'] for row in rows if row['metric']=='intervention_rate'} == {'ECC'}

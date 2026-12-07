@@ -102,7 +102,7 @@ def _forbidden_eval(stage: str) -> set:
 # ---------------------------------------------------------------------- train / eval / screen
 def cmd_train(a):
     reg = registry(); st = stage_of(a.stage)
-    if a.stage in ('diag4', 'dev4_reference', 'validate4', 'baseline4'):
+    if a.stage in ('diag4', 'dev4_reference', 'baseline4'):
         raise SystemExit('evaluation-only R4 stage')
     if a.config not in reg['trained']:
         raise SystemExit(f'{a.config} is not a registered trained configuration: {sorted(reg["trained"])}')
@@ -201,24 +201,11 @@ def cmd_eval(a):
     ops = checked_openings(a, st, smoke)
     env = switch_env(st, config, a.switch)
     label = f'{config}_s{seed}' + (f'_{a.switch}' if a.switch else '')
-    checkpoint_step = getattr(a, 'checkpoint_step', None)
-    if a.stage == 'validate4':
-        if smoke or checkpoint_step not in st['checkpoint_steps'] or a.switch is not None:
-            raise SystemExit('validate4 requires a registered checkpoint and no evaluation switch')
-        ck = run / 'checkpoints' / f'step_{checkpoint_step}.zip'
-        if not ck.is_file():
-            raise SystemExit(f'missing registered checkpoint: {ck}')
-        label += f'_step{checkpoint_step}'
-    elif checkpoint_step is not None:
-        raise SystemExit('intermediate checkpoints are evaluated only in validate4')
-    else:
-        ck = final_model(run)
-    output = result_directory(a.output, 'V' if a.stage == 'validate4' else 'C', label)
+    output = result_directory(a.output, 'C', label)
     if a.verify_existing:
         verify_existing(output, a.verify_existing, ops, label)
     from experiments.t2 import evaluate
-    evaluate(output, str(ck), label, ops, int(a.workers), env=env, audit=True,
-             **({'proposal_audit': True} if a.stage == 'validate4' else {}))
+    evaluate(output, str(final_model(run)), label, ops, int(a.workers), env=env, audit=True)
 
 
 def cmd_screen(a):
@@ -437,12 +424,9 @@ def check_stage(root, stage: str) -> dict:
             elif not any((run / 'tb').glob('events.out.tfevents.*')):
                 report['missing_tensorboard'].append(run.name)
             check_group('C', f'{config}_s{seed}')
-            if st.get('validation_stage'):
-                v = stage_of(st['validation_stage'])
-                for step in v['checkpoint_steps']:
-                    if not (run / 'checkpoints' / f'step_{step}.zip').is_file():
-                        report['errors'].append(f'missing checkpoint: {run.name}/step_{step}.zip')
-                    check_group('V', f'{config}_s{seed}_step{step}', block(v['eval_openings']))
+            for step in st.get('checkpoint_steps', ()) if stage == 'formal4' else ():
+                if not (run / 'checkpoints' / f'step_{step}.zip').is_file():
+                    report['errors'].append(f'missing checkpoint: {run.name}/step_{step}.zip')
             for sw in st.get('eval_switches', []):
                 if config in registry()['eval_switches'][sw]['applies_to']:
                     check_group('C', f'{config}_s{seed}_{sw}')
@@ -585,13 +569,13 @@ def pack(stage: str, root, out: Path) -> dict:
                 shutil.copy2(run / name, dst / name)
         for ev in (run / 'tb').glob('events.out.tfevents.*'):
             shutil.copy2(ev, dst / 'tb' / ev.name)
-    raw = [*R.glob('C/*/*.json'), *R.glob('S/*/*.json'), *R.glob('V/*/*.json')]
+    raw = [*R.glob('C/*/*.json'), *R.glob('S/*/*.json')]
     rows_ = [f'{sha256(f)}  {R.rel(f)}\n' for f in raw]
     for run in R.glob('B/TRAIN_*'):
         if (run / 'manifest.json').is_file():
             digest, source = model_hash(run)
             rows_.append(f'{digest}  {R.rel(run / "final.zip")}' + ('' if source == 'final.zip' else '  (recorded)') + '\n')
-            if stage_of(stage).get('validation_stage'):
+            if stage == 'formal4':
                 for checkpoint in sorted((run / 'checkpoints').glob('step_*.zip')):
                     rows_.append(f'{sha256(checkpoint)}  {R.rel(checkpoint)}\n')
     (out / 'RAW_SHA256SUMS').write_text(''.join(rows_), encoding='utf-8')
@@ -630,7 +614,6 @@ def main():
     e.add_argument('--output', required=True); e.add_argument('--workers', type=int, default=4); e.add_argument('--openings')
     e.add_argument('--switch', help='registered evaluation switch of the stage')
     e.add_argument('--verify-existing', type=Path)
-    e.add_argument('--checkpoint-step', type=int)
     c = s.add_parser('screen'); c.add_argument('--stage', required=True); c.add_argument('--policy', required=True); c.add_argument('--output', required=True)
     c.add_argument('--workers', type=int, default=4); c.add_argument('--openings'); c.add_argument('--verify-existing', type=Path)
     j = s.add_parser('traj'); j.add_argument('--entry', action='append', required=True); j.add_argument('--openings', required=True)

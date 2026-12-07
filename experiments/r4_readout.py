@@ -88,37 +88,3 @@ def candidate_case(root, slot, seeds, openings):
                     return dict(seed=seed, opening=opening, decision_index=i, outcome=row['event'],
                                 source=Roots(root).rel(path), decision=d)
     return None
-
-
-def validation_curves(root, slots):
-    st = stage_of('validate4')
-    R = Roots(root)
-    rows = []
-    from experiments.final import block
-    for slot, cfg in slots.items():
-        for seed in st['seeds']:
-            for step in st['checkpoint_steps']:
-                label = f'{cfg}_s{seed}_step{step}'
-                episodes = [json.loads(R.find('V', label, f'{label}_{o}.json').read_bytes())
-                            for o in block(st['eval_openings'])]
-                if any(r['event'] not in ('success', 'timeout', 'unsafe', 'resource_exhausted', 'numerical_failure')
-                       for r in episodes):
-                    raise ValueError(f'Invalid validation result: {label}')
-                decisions = [d for r in episodes for d in r['decisions']]
-                coords = [d['coord'] for d in decisions if d.get('coord')]
-                opportunities = [d['proposal_opportunity'] for d in decisions if d.get('proposal_opportunity') is not None]
-                replace = sum(c['kind'] in ('correct', 'launch') for c in coords)
-                autonomous = [r for r in episodes if not (r['corrections'] or r['long_entries'])]
-                rows.append(dict(config=slot, seed=seed, decisions=step, episodes=len(episodes),
-                                 capture_rate=mean(r['event']=='success' for r in episodes),
-                                 mean_true_return=mean(r['return'] for r in episodes),
-                                 eligible_decisions=len(coords), intervention_rate=replace/len(coords) if coords else None,
-                                 opportunity_decisions=len(opportunities),
-                                 proposal_opportunity_rate=mean(opportunities) if opportunities else None,
-                                 first_direct_share=mean((r['decisions'][0].get('coord') or {}).get('kind')=='launch' for r in episodes) if coords else None,
-                                 candidate_replacements=sum(c['kind']=='correct' for c in coords),
-                                 direct_replacements=sum(c['kind']=='launch' for c in coords),
-                                 no_replacement_tasks=len(autonomous),
-                                 no_replacement_captures=sum(r['event']=='success' for r in autonomous),
-                                 no_replacement_capture_rate=mean(r['event']=='success' for r in autonomous) if autonomous else None))
-    return rows

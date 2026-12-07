@@ -331,8 +331,6 @@ def write_all(root, out: Path, stage: str = 'formal') -> dict:
         raw_curves, curve_summary = r4_readout.training_curves(root, slots)
         write_csv(out / 'TRAINING_CURVES.csv', raw_curves)
         write_csv(out / 'TRAINING_CURVES_SUMMARY.csv', curve_summary)
-        if stage_of(stage).get('validation_stage'):
-            write_csv(out / 'CHECKPOINT_VALIDATION.csv', r4_readout.validation_curves(root, slots))
     else:
         write_csv(out / 'TRAINING_CURVES.csv', training_curves(root, stage))
     write_csv(out / 'COORDINATION_USAGE.csv', coordination_usage(rows))
