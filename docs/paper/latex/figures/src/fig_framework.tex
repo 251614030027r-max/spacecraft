@@ -1,0 +1,83 @@
+\documentclass[border=1pt]{standalone}
+\input{preamble}
+\begin{document}
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  block/.style={draw=black!78,fill=white,rounded corners=1.8pt,align=center,
+    inner sep=3pt,minimum height=.7cm},
+  exec/.style={block,text width=2.1cm},
+  ctrl/.style={block,text width=2.1cm,minimum height=.94cm},
+  flow/.style={->,line width=.57pt},
+  branch/.style={line width=.57pt},
+  choice/.style={flow,actcol!83!black},
+  learn/.style={flow,densely dashed},
+  tag/.style={font=\scriptsize,inner sep=1.45pt,align=center},
+  dot/.style={circle,fill,inner sep=0.75pt}]
+  \node[block,text width=1.62cm] (policy) at (1.13,4.20) {Policy\\$\pi_{\vect{\theta}}(\ba\mid\bo)$};
+  \node[block,text width=2.69cm,draw=actcol!83!black] (predict) at (4.53,4.75)
+    {Mode prediction\\{\scriptsize $\Mpred(x,\bb)$ on intents}};
+  \node[block,text width=2.69cm,draw=actcol!83!black,fill=actfill] (coord) at (4.53,3.54)
+    {Coordination $\Cmap$\\{\scriptsize last-window rule}\\{\scriptsize direct-entry check}};
+  \node[block,fill=gray!13,text width=1.5cm] (plant) at (15.94,3.97)
+    {6-DOF truth\\dynamics};
+  \node[exec] (stage) at (8.64,4.57) {RWG stage goal\\and stage plan};
+  \node[exec] (entry) at (8.64,3.14) {Entry plan\\and descent ref.};
+  \node[ctrl] (track) at (12.30,3.97) {Tracking law\\or near-field MPC};
+  \begin{scope}[on background layer]
+    \draw[rounded corners=3pt,draw=black!48,fill=gray!6] (7.18,2.56) rectangle (13.68,5.43);
+  \end{scope}
+  \node[anchor=north,tag] at (10.72,5.39) {Execution layer};
+  % Runtime state and observation. The bus is above the execution enclosure.
+  \coordinate (bus) at (15.94,5.94);
+  \coordinate (obs) at (1.13,5.94);
+  \draw[branch] (plant.north) -- (bus) -- (obs)
+    node[pos=.33,above=2pt,tag] {Measured state and decision-state feedback};
+  \draw[flow] (obs) -- node[left,tag] {$\bo$} (policy.north);
+  \draw[flow] (predict.north |- bus) -- node[right,tag,pos=.47] {$x$} (predict.north);
+  \node[dot] at (predict.north |- bus) {};
+  % The execution and controller also use current state measurements.
+  \draw[flow] (stage.north |- bus) -- (stage.north);
+  \node[dot] at (stage.north |- bus) {};
+  \draw[flow] (track.north |- bus) -- node[right,tag,pos=.57] {state} (track.north);
+  \node[dot] at (track.north |- bus) {};
+  \draw[flow] (6.32,5.94) -- node[right,tag,pos=.35] {$x$} (6.32,3.91) -- (coord.east |- {0,3.91});
+  \node[dot] at (6.32,5.94) {};
+  \coordinate (a) at (2.57,4.20);
+  \draw[branch] (policy.east) -- node[above,tag] {$\ba$} (a);
+  \draw[choice] (a) |- (predict.west);
+  \draw[choice] (a) |- (coord.west);
+  \node[dot] at (a) {};
+  \draw[choice] (predict.south) -- (coord.north);
+  % The direct-entry command and ordinary entry both use the executor.
+  \coordinate (choice) at (6.96,3.54);
+  \draw[branch,actcol!83!black] (coord.east) -- node[below=2.4pt,tag] {$\Cmap(x,\ba)$} (choice);
+  \draw[choice] (choice) |- (stage.west);
+  \draw[choice] (choice) |- (entry.west);
+  \node[dot,actcol!83!black] at (choice) {};
+  \node[actcol!83!black,tag,anchor=south east] at (7.10,4.72) {intent};
+  \node[actcol!83!black,tag,anchor=north east] at (7.02,2.86) {direct entry};
+  \draw[flow] (stage.south) -- node[right,tag,inner sep=2.4pt] {entry gate} (entry.north);
+  \coordinate (refs) at (10.64,3.97);
+  \draw[branch] (stage.east) -| (refs);
+  \draw[branch] (entry.east) -| (refs);
+  \draw[flow] (refs) -- (track.west);
+  \node[dot] at (refs) {};
+  \draw[flow] (track.east) -- node[above=1pt,tag] {wrench} (plant.west);
+  % Replay receives a current record, a shaped reward, and a separate successor.
+  \node[block,text width=1.62cm] (critics) at (1.13,1.36) {Critics\\$Q_{\vect{\zeta}_{i}}(\bo,\ba)$};
+  \node[block,text width=2.76cm] (replay) at (5.10,1.36)
+    {Replay buffer\\$(\bo,\ba,\rtil,\bo',\chi')$};
+  \node[draw,circle,fill=white,inner sep=1.25pt] (sum) at (10.70,1.36) {$+$};
+  \draw[learn] (policy.south east) -| (2.24,3.05) |- node[pos=.77,above,tag] {$(\bo,\ba)$} (replay.west |- {0,1.52});
+  \draw[learn] (replay.west |- {0,1.15}) -- (critics.east |- {0,1.15});
+  \draw[learn] (critics.north) -- node[left,tag] {actor update} (policy.south);
+  \draw[learn,actcol!83!black] (coord.south) -- ++(0,-.82)
+    -| (sum.north);
+  \node[actcol!85!black,tag,anchor=south] at (6.25,2.23) {intervention cost $-\cI\iota$};
+  \draw[learn] (plant.south) |- node[pos=.68,above=1pt,tag] {raw reward $r$} (sum.east);
+  \draw[learn] (sum.west) -- node[above,tag] {$\rtil$} (replay.east);
+  \node[tag] (potential) at (10.7,.64) {$\gamma\Phi(x')-\Phi(x)$};
+  \draw[learn] (potential.north) -- (sum.south);
+  \draw[learn] (plant.east) -- (17.11,3.97) -- (17.11,.20) --
+     node[pos=.28,above,tag] {successor $(\bo',\chi')$} (5.1,.20) -- (replay.south);
+\end{tikzpicture}
+\end{document}
