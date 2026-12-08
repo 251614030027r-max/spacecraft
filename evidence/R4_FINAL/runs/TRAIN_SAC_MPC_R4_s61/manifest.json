@@ -1,0 +1,59 @@
+{
+ "algo": "sac",
+ "seed": 61,
+ "steps": 8000,
+ "workers": 2,
+ "git_head": "f6db5d565fb396c2b7ed0cc427cef5b8fcc236bf",
+ "smoke": false,
+ "collection": "asynchronous",
+ "geometry": true,
+ "window": true,
+ "coordination": false,
+ "correction": false,
+ "long_entry": false,
+ "potential": "opportunity",
+ "extended_lattice": false,
+ "coord_rule": "nearest",
+ "launch_lead_s": 16.0,
+ "intervention_cost": 0.0,
+ "retime": "fixed",
+ "retime_slips": [],
+ "constant_rate_mpc": true,
+ "gravity_second_moment": false,
+ "mission": {
+  "deadline_s": [
+   140.0,
+   200.0
+  ],
+  "budget_m_s": 3.0,
+  "time_cost_per_s": 0.1,
+  "fuel_cost_per_m_s": 10.0
+ },
+ "obs_dim": 17,
+ "env_version": "t2-stage-2.0.0",
+ "learner_version": "t2-learner-9.2",
+ "algorithm": "SAC",
+ "net_arch": [
+  256,
+  256
+ ],
+ "learning_rate": 0.0003,
+ "buffer_size": 100000,
+ "batch_size": 256,
+ "learning_starts": 200,
+ "gamma": 0.992027944069944,
+ "tau": 0.005,
+ "gradient_steps_per_transition": 2,
+ "ent_coef": 0.05,
+ "final_config": "SAC_MPC_R4",
+ "final_stage": "formal4",
+ "final_registry_sha256": "f5f572acf4315a2099710e40d88618aeb5c066552e84112f89c11a331d3bc7bf",
+ "checkpoint_steps": [
+  0,
+  200,
+  1000,
+  3000,
+  5000,
+  8000
+ ]
+}
