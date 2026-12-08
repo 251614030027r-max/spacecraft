@@ -1,155 +1,324 @@
-"""Generate scene_body.tex (included by fig_scene.tex): oblique 3-D schematic of the pre-capture scene.
-All geometry follows docs/paper/facts/01 (port, capture point, cone, sphere,
-target box); the chaser position is illustrative. Output: 2-D TikZ coordinates."""
-import numpy as np, sys
+"""Project the orbital context and capture geometry into vector TikZ artwork."""
+import argparse
+import json
+from pathlib import Path
 
-S = 0.445                      # cm per meter
-v = np.array([-0.40, -0.84, 0.38]); v /= np.linalg.norm(v)          # toward viewer
-right = np.cross([0, 0, 1], v); right /= np.linalg.norm(right)
-up = np.cross(v, right)
-P = lambda p: (S * float(np.dot(p, right)), S * float(np.dot(p, up)))
-f = lambda xy: f"({xy[0]:.3f},{xy[1]:.3f})"
-out = []
-w = out.append
-def lab(p, txt, anchor, dx=0, dy=0, style=""):
-    x, y = P(p); w(rf"\node[{style}anchor={anchor},inner sep=1pt,align=center] at ({x+dx:.3f},{y+dy:.3f}) {{{txt}}};")
+import numpy as np
 
-def circle3(c, n, rho, k=180):
-    n = np.asarray(n, float); n /= np.linalg.norm(n)
-    a = np.cross(n, [0, 0, 1]) if abs(n[2]) < .9 else np.cross(n, [0, 1, 0]); a /= np.linalg.norm(a)
-    b = np.cross(n, a)
-    th = np.linspace(0, 2*np.pi, k, endpoint=False)
-    return [np.asarray(c) + rho*(np.cos(t)*a + np.sin(t)*b) for t in th], a, b
 
-def cone(apex, axis, half, length):
-    axis = np.asarray(axis, float); axis /= np.linalg.norm(axis)
-    c = np.asarray(apex) + length*axis; rho = length*np.tan(np.radians(half))
-    pts, a, b = circle3(c, axis, rho, 720)
-    th = np.linspace(0, 2*np.pi, 720, endpoint=False)
-    A = np.array(P(apex))
-    vals = []
-    for t, p in zip(th, pts):
-        d = np.array(P(p)) - A
-        dp = np.array(P(rho*(-np.sin(t)*a + np.cos(t)*b))) - np.array(P(np.zeros(3)))
-        vals.append(d[0]*dp[1] - d[1]*dp[0])
-    vals = np.array(vals)
-    idx = [i for i in range(len(vals)) if np.sign(vals[i]) != np.sign(vals[(i+1) % len(vals)])]
-    sil = [pts[i] for i in idx[:2]]
-    return pts, sil, c
+def unit(vector):
+    return vector / np.linalg.norm(vector)
 
-# ---------------- target box with grapple rod
-hx, hy, hz = 0.62*1.7, 0.51*1.7, 0.37*1.7   # box enlarged for legibility (schematic)
-V = {(i, j, k): np.array([i*hx, j*hy, k*hz]) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)}
-faces = [((1, 0, 0), [(1,-1,-1),(1,1,-1),(1,1,1),(1,-1,1)]), ((-1, 0, 0), [(-1,-1,-1),(-1,-1,1),(-1,1,1),(-1,1,-1)]),
-         ((0, 1, 0), [(-1,1,-1),(-1,1,1),(1,1,1),(1,1,-1)]), ((0, -1, 0), [(-1,-1,-1),(1,-1,-1),(1,-1,1),(-1,-1,1)]),
-         ((0, 0, 1), [(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]), ((0, 0, -1), [(-1,-1,-1),(-1,1,-1),(1,1,-1),(1,-1,-1)])]
-shade = {0: 'gray!22', 1: 'gray!35', 2: 'gray!12'}
 
-# ---------------- approach cone (apex at the port, axis n_p = -x, half-angle 35 deg)
-port = np.array([-1.5, 0, 0]); cap = np.array([-3.0, 0, 0])
-cpts, csil, cbase = cone(port, [-1, 0, 0], 35, 5.2)
-w(r"\begin{tikzpicture}[>=Stealth,font=\footnotesize,line cap=round]")
-# operation sphere (silhouette) and equator
-w(rf"\draw[gray!50,densely dashed] (0,0) circle ({6*S:.3f});")
-eq, _, _ = circle3([0, 0, 0], [0, 0, 1], 6.0, 180)
-w(r"\draw[gray!45,densely dotted] " + " -- ".join(f(P(p)) for p in eq) + " -- cycle;")
-# cone body
-LMIN, LCONE = 1.0, 5.2
-tsil = [port + (LMIN / LCONE) * (s_ - port) for s_ in csil]
-tpts, _, _ = circle3(port + np.array([-LMIN, 0, 0]), [-1, 0, 0], LMIN * np.tan(np.radians(35)), 120)
-w(r"\fill[conefill] " + f(P(tsil[0])) + " -- " + f(P(csil[0])) + " -- " + f(P(csil[1])) + " -- " + f(P(tsil[1])) + " -- cycle;")
-w(r"\fill[conefill] " + " -- ".join(f(P(p)) for p in cpts) + " -- cycle;")
-w(r"\fill[conefill] " + " -- ".join(f(P(p)) for p in tpts) + " -- cycle;")
-w(r"\draw[conecol!75] " + " -- ".join(f(P(p)) for p in cpts) + " -- cycle;")
-w(r"\draw[conecol!75] " + " -- ".join(f(P(p)) for p in tpts) + " -- cycle;")
-for s_, t_ in zip(csil, tsil):
-    w(r"\draw[conecol!75] " + f(P(t_)) + " -- " + f(P(s_)) + ";")
-    w(r"\draw[conecol!60,densely dotted] " + f(P(port)) + " -- " + f(P(t_)) + ";")
-# mouth region: band of the cone between the operation sphere and the sphere of radius rho_s + l_m
-def cone_sphere(rho, k=240):
-    pts = []
-    _, a1, b1 = circle3(port, [-1, 0, 0], 1.0, 4)
-    for th in np.linspace(0, 2*np.pi, k, endpoint=False):
-        d = np.cos(np.radians(35))*np.array([-1.0, 0, 0]) + np.sin(np.radians(35))*(np.cos(th)*a1 + np.sin(th)*b1)
-        pb = float(np.dot(port, d)); tt = -pb + np.sqrt(pb*pb - (np.dot(port, port) - rho*rho))
-        pts.append(port + tt*d)
-    return pts
-m0, m1 = cone_sphere(6.0), cone_sphere(6.5)
-w(r"\fill[conecol!28,even odd rule] " + " -- ".join(f(P(p)) for p in m1) + " -- cycle " + " -- ".join(f(P(p)) for p in m0) + " -- cycle;")
-w(r"\draw[conecol!80,thin] " + " -- ".join(f(P(p)) for p in m0) + " -- cycle;")
-w(r"\draw[conecol!80,thin] " + " -- ".join(f(P(p)) for p in m1) + " -- cycle;")
-# half-angle of the cone: upper generator and arc at the port
-gen = np.cos(np.radians(35))*np.array([-1.0, 0, 0]) + np.sin(np.radians(35))*np.array([0, 0, -1.0])
-arc = [port + 4.2*(np.cos(np.radians(s))*np.array([-1.0, 0, 0]) + np.sin(np.radians(s))*np.array([0, 0, -1.0])) for s in np.linspace(0, 35, 20)]
-w(r"\draw[conecol!80!black,densely dashed] " + f(P(port + LMIN / np.cos(np.radians(35)) * gen)) + " -- " + f(P(port + 5.4*gen)) + ";")
-w(r"\draw[conecol!80!black] " + " -- ".join(f(P(p)) for p in arc) + ";")
-ax_, ay_ = P(port + 3.55*(np.cos(np.radians(21))*np.array([-1.0, 0, 0]) + np.sin(np.radians(20))*np.array([0, 0, -1.0])))
-w(rf"\node[conecol!80!black,inner sep=1pt] at ({ax_:.3f},{ay_:.3f}) {{$\vartheta_{{\mathrm{{c}}}}$}};")
-# port axis and points
-w(r"\draw[->,thick,geocol] " + f(P(port)) + " -- " + f(P(port + np.array([-2.7, 0, 0]))) + ";")
-lab(port + np.array([-2.7, 0, 0]), r"$\bnp$", "south", -0.04, 0.05, "geocol,")
-mouth = np.array([-6.3, 0, 0])
-w(r"\fill[conecol!80!black] " + f(P(mouth)) + " circle (1.6pt);")
-# target box
-for n, quad in faces:
-    if np.dot(n, v) > 0:
-        k = 0 if n[2] else (1 if n[0] else 2)
-        w(rf"\filldraw[fill={shade[k]},draw=black,line join=round] " + " -- ".join(f(P(V[q])) for q in quad) + " -- cycle;")
-w(r"\draw[line width=1.2pt] " + f(P(np.array([-hx, 0, 0]))) + " -- " + f(P(port)) + ";")
-w(r"\fill " + f(P(port)) + " circle (1.5pt);")
-w(r"\fill[red!75!black] " + f(P(cap)) + " circle (1.7pt);")
-# target body axes and spin axis
-O = np.zeros(3)
-w(r"\draw[->,thick] " + f(P(np.array([hx, 0, 0]))) + " -- " + f(P(np.array([2.3, 0, 0]))) + r" node[anchor=west,inner sep=1pt] {$x_{\mathrm{T}}$};")
-w(r"\draw[->,thick] " + f(P(np.array([0, 0, hz]))) + " -- " + f(P(np.array([0, 0, 2.2]))) + r" node[anchor=east,inner sep=1pt] {$z_{\mathrm{T}}$};")
-sh = np.array([np.sin(np.radians(20))*np.cos(np.radians(-25)), np.sin(np.radians(20))*np.sin(np.radians(-25)), np.cos(np.radians(20))])
-w(r"\draw[->,thick,spincol] " + f(P(sh*hz/sh[2])) + " -- " + f(P(3.4*sh)) + r" node[anchor=south west,inner sep=1pt] {$\bs$};")
-ring, _, _ = circle3(2.4*sh, sh, 0.45, 60)
-w(r"\draw[->,spincol] " + " -- ".join(f(P(p)) for p in ring[5:52]) + ";")
-# chaser with boresight and field-of-view cone (boresight drawn slightly off the port: view angle below the bound)
-ch = np.array([1.5, -10.5, -2.6])
-bs = port - ch; bs /= np.linalg.norm(bs)
-cx, cy = P(ch); bx, by = np.array(P(ch + bs)) - np.array(P(ch)); ang = np.degrees(np.arctan2(by, bx)) - 22.0   # boresight 22 deg off the port in the drawing
-FOVR = 1.45
-w(rf"\fill[gatecol!14] ({cx:.3f},{cy:.3f}) -- ++({ang-38:.1f}:{FOVR}) arc[start angle={ang-38:.1f},end angle={ang+38:.1f},radius={FOVR}] -- cycle;")
-w(rf"\draw[gatecol] ({cx:.3f},{cy:.3f}) -- ++({ang-38:.1f}:{FOVR}) ({cx:.3f},{cy:.3f}) -- ++({ang+38:.1f}:{FOVR});")
-w(r"\draw[->,black!75,shorten >=6pt] " + f(P(O)) + " -- " + f(P(ch)) + ";")
-w(r"\filldraw[fill=white,draw=black] " + f(P(O)) + " circle (1.3pt);")
-w(rf"\draw[->,thick] ({cx:.3f},{cy:.3f}) -- ++({ang:.1f}:0.95) node[anchor=south east,inner sep=1pt] {{$\vect{{e}}_{{\mathrm{{C}}}}$}};")
-w(rf"\filldraw[fill=gray!25,draw=black,rotate around={{{ang:.1f}:({cx:.3f},{cy:.3f})}}] ({cx-0.17:.3f},{cy-0.13:.3f}) rectangle ({cx+0.17:.3f},{cy+0.13:.3f});")
-# labels (screen coordinates relative to projected anchors)
-lab(port, r"$\bpport$", "north", 0.12, -0.20)
-lab(cap, r"$\bpcap$", "north east", -0.02, -0.11, "red!70!black,")
-lab(mouth, r"$\brhom$", "south east", -0.04, 0.06, "conecol!80!black,")
-# l_min: from the port to the truncation plane, drawn beside the port axis
-d0, d1 = np.array(P(port)), np.array(P(port + np.array([-LMIN, 0, 0])))
-nrm = np.array([-(d1 - d0)[1], (d1 - d0)[0]]); nrm /= np.linalg.norm(nrm); nrm *= 0.30 if nrm[1] > 0 else -0.30
-e0, e1 = d0 + nrm, d1 + nrm
-w(rf"\draw[conecol!80!black,thin] ({d0[0]:.3f},{d0[1]:.3f}) -- ({e0[0]:.3f},{e0[1]:.3f}) ({d1[0]:.3f},{d1[1]:.3f}) -- ({e1[0]:.3f},{e1[1]:.3f});")
-w(rf"\draw[<->,>={{Stealth[length=2.2pt]}},conecol!80!black,thin] ({e0[0]+0.85*(e0-d0)[0]*0:.3f},{e0[1]:.3f}) -- ({e1[0]:.3f},{e1[1]:.3f});")
-w(rf"\node[conecol!80!black,anchor=south,inner sep=1pt] at ({(e0[0]+e1[0])/2:.3f},{(e0[1]+e1[1])/2+0.01:.3f}) {{$\ell_{{\min}}$}};")
-lab(port + np.array([-2.6, 0, 2.6]), r"approach cone $\Kset$", "south", 0.35, 0.30, "conecol!80!black,")
-# mouth region: leader from the lower-left part of the band to a label below the cone
-cand = [np.array(P(p)) for p in m1]
-mx0 = np.array(P(mouth))[0]
-lo = min((q for q in cand if q[0] < mx0 - 0.15), key=lambda q: q[1])
-_q0 = min((np.array(P(p)) for p in m0), key=lambda q: np.linalg.norm(q - lo))
-mx, my = (_q0 + lo) / 2; lx, ly = mx - 0.55, my - 0.95
-w(rf"\fill[conecol!80!black] ({mx:.3f},{my:.3f}) circle (0.9pt);")
-w(rf"\draw[conecol!80!black,thin] ({mx:.3f},{my:.3f}) -- ({lx:.3f},{ly:.3f});")
-w(rf"\node[conecol!80!black,anchor=north,inner sep=1pt,align=center] at ({lx:.3f},{ly:.3f}) {{mouth region $\Km$\\(band width $\ell_{{\mathrm{{m}}}}$)}};")
-lab(np.array([0, 0, 0]), r"operation sphere\\(radius $\rhos$)", "south west", 1.45, 1.95, "gray!80!black,")
-lab(O, r"$\FT$", "north west", 0.95, -0.40)
-lab(ch, r"chaser, $\FC$", "north", 0.0, -0.14)
-w(rf"\node[gatecol!70!black,anchor=center,inner sep=1pt] at ({cx+1.0*np.cos(np.radians(ang-21)):.3f},{cy+1.0*np.sin(np.radians(ang-21)):.3f}) {{FOV}};")
-lab((O + ch)/2, r"$\brho$", "south west", 0.02, 0.0)
-# inertial frame (screen corner, top left)
-x0, y0 = P(np.array([-7.6, 3.0, -7.0]))
-x0, y0 = x0 - 0.2, y0 + 3.6
-w(rf"\begin{{scope}}[shift={{({x0:.3f},{y0:.3f})}}]")
-for e, name, anc in ((np.array([1, 0, 0]), r"X_{\mathrm{I}}", "west"), (np.array([0, 1, 0]), r"Y_{\mathrm{I}}", "east"), (np.array([0, 0, 1]), r"Z_{\mathrm{I}}", "south")):
-    w(r"\draw[->] (0,0) -- " + f(P(1.7*e)) + rf" node[anchor={anc},inner sep=1pt] {{${name}$}};")
-w(r"\node[anchor=north,inner sep=2pt] at (0,0) {$\FI$};")
-w(r"\end{scope}")
-w(r"\end{tikzpicture}")
-open(sys.argv[1], "w").write("\n".join(out) + "\n")
+def xyz(lon, lat):
+    lon, lat = np.deg2rad([lon, lat])
+    return np.array([np.cos(lon) * np.cos(lat), np.sin(lon) * np.cos(lat), np.sin(lat)])
+
+
+def coord(point):
+    return f"({point[0]:.3f},{point[1]:.3f})"
+
+
+def path(points):
+    return " -- ".join(map(coord, points))
+
+
+def ring(normal, radius=1.0, samples=120):
+    reference = [0, 0, 1] if abs(normal[2]) < .92 else [0, 1, 0]
+    u = unit(np.cross(normal, reference))
+    v = np.cross(normal, u)
+    phase = np.linspace(0, 2*np.pi, samples, endpoint=False)
+    return radius * (np.outer(np.cos(phase), u) + np.outer(np.sin(phase), v))
+
+
+def spacecraft(emit, center, attitude, view, project, half, wing_length, *, detail=True):
+    """Draw the same spacecraft bus and solar-wing construction at both scales."""
+    hx, hy, hz = half
+
+    def plane(points):
+        return path([center + project(attitude @ point) for point in points])
+
+    def poly(points, fill, line="black!68"):
+        emit(rf"\filldraw[fill={fill},draw={line},line width=.34pt] " + plane(points) + " -- cycle;")
+
+    def segment(a, b, style):
+        emit(rf"\draw[{style}] " + plane([a, b]) + ";")
+
+    def wing(sign):
+        root, near, far = sign*hy, sign*(hy+.18), sign*(hy+.18+wing_length)
+        segment([0, root, 0], [0, near, 0], "metal!75!black,line width=1pt")
+        w = hx*.71
+        panel = [(-w, near, 0), (w, near, 0), (w, far, 0), (-w, far, 0)]
+        poly(panel, "solar", "solar!65!black")
+        cells = np.linspace(near, far, 6)[1:-1] if detail else [(near+far)/2]
+        for edge in cells:
+            segment([-w, edge, 0], [w, edge, 0], "solargrid,line width=.22pt")
+        if detail:
+            segment([0, near, 0], [0, far, 0], "solargrid,line width=.21pt")
+
+    side = 1 if view @ attitude[:, 1] >= 0 else -1
+    wing(-side)
+    for i, shade in enumerate(("metal!91!black", "metal!68!black", "metal!45")):
+        j, k = (i+1) % 3, (i+2) % 3
+        sign = 1 if view @ attitude[:, i] > 0 else -1
+        normal = np.eye(3)[i] * sign * half[i]
+        u, v = np.eye(3)[j] * half[j], np.eye(3)[k] * half[k]
+        poly([normal-u-v, normal+u-v, normal+u+v, normal-u+v], shade)
+        if detail and i == 1:
+            poly([normal-.72*u-.70*v, normal+.72*u-.70*v,
+                  normal+.72*u+.70*v, normal-.72*u+.70*v], "metal!77!black", "metal!50!black")
+            for line in [-.34, 0, .34]:
+                segment(normal+line*u-.67*v, normal+line*u+.67*v, "metal!48!black,line width=.24pt")
+        if detail and i == 2:
+            poly([normal-.73*u-.65*v, normal+.73*u-.65*v,
+                  normal+.73*u+.65*v, normal-.73*u+.65*v], "metal!25", "metal!60!black")
+    wing(side)
+
+
+def earth(emit, view, basis, radius):
+    emit(rf"\shade[inner color=oceanlight,outer color=oceandark] (0,0) circle ({radius});")
+    land = json.loads(Path(__file__).with_name("ne_land.geojson").read_text())
+    for feature in land["features"]:
+        geom = feature["geometry"]
+        polygons = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
+        for outer, *_ in polygons:
+            points = np.array([xyz(*ll) for ll in outer[:-1]])
+            depth = points @ view
+            if np.max(depth) <= 0 or len(points) < 3:
+                continue
+            visible = []
+            for i, q in enumerate(points):
+                p, dp, dq = points[i-1], depth[i-1], depth[i]
+                if dp*dq < 0:
+                    horizon = unit((dp*q-dq*p)/(dp-dq)) @ basis
+                    visible.append(("enter" if dq > 0 else "exit", horizon))
+                if dq >= 0:
+                    visible.append(("land", q @ basis))
+            poly = []
+            for i, (key, p) in enumerate(visible):
+                previous_key, q = visible[i-1]
+                if key == "enter" and previous_key == "exit":
+                    a, b = np.arctan2(q[1], q[0]), np.arctan2(p[1], p[0])
+                    span = (b-a+np.pi) % (2*np.pi)-np.pi
+                    angles = np.linspace(a, a+span, max(3, int(abs(span)*22)))[1:-1]
+                    poly.extend(np.transpose([np.cos(angles), np.sin(angles)]))
+                poly.append(p)
+            if len(poly) >= 3:
+                x, y = np.array(poly).T
+                if abs(x @ np.roll(y, -1) - y @ np.roll(x, -1))/2 > .002:
+                    emit(r"\fill[landmass] " + path(radius*np.array(poly)) + " -- cycle;")
+    emit(rf"\draw[geocol!62!black,line width=.52pt] (0,0) circle ({radius});")
+
+
+def orbital_panel():
+    output = []
+    emit = output.append
+    view = xyz(28, 27)
+    east = xyz(118, 0)
+    up = np.cross(view, east)
+    basis = np.stack([east, up], axis=1)
+    a = np.deg2rad(11)
+    major = np.cos(a)*east + np.sin(a)*up
+    minor = -np.sin(a)*east + np.cos(a)*up
+    # The foreshortened ellipse is an orthographic projection of a circular orbit.
+    minor = .32*minor - np.sqrt(1-.32**2)*view
+
+    def orbit(angle):
+        return 2.36*(np.outer(np.cos(angle), major)+np.outer(np.sin(angle), minor)) @ basis
+
+    front = np.linspace(np.pi, 2*np.pi, 142)
+    back = np.linspace(0, np.pi, 142)
+    emit(r"\draw[orbitback] " + path(orbit(back)) + ";")
+    earth(emit, view, basis, .73)
+    emit(r"\draw[orbitfront] " + path(orbit(front)) + ";")
+    motion = orbit(np.deg2rad(np.linspace(302,313,20)))
+    emit(r"\draw[orbitfront,-{Stealth[length=3.5pt]}] " + path(motion) + ";")
+
+    axes = [([1.09, 0, 0], "X", "below left"), ([0, .99, 0], "Y", "below"), ([0, 0, .91], "Z", "above")]
+    for direction, letter, anchor in axes:
+        emit(r"\draw[eci] (0,0) -- " + coord(direction @ basis)
+             + rf" node[{anchor},tag] {{${letter}_{{\mathrm{{I}}}}$}};")
+    emit(r"\fill[black!78] (0,0) circle (.76pt);")
+    emit(r"\node[tag,anchor=south east] at (-.11,.06) {$\FI$};")
+    mark = orbit([np.deg2rad(127)])[0]
+    emit(r"\draw[orbitlabel] " + coord(mark) + " -- (-1.92,.70);")
+    emit(r"\node[tag,anchor=south west,geocol!75!black] at (-2.36,.70) {Reference orbit};")
+
+    target, chaser = orbit(np.deg2rad([23, 310]))
+    for kind, center, angle, wings, h in (
+        ("T", target, 57, .86, (.63,.45,.46)),
+        ("C", chaser, 20, 1.04, (.55,.42,.40)),
+    ):
+        yaw = np.deg2rad(angle)
+        attitude = np.array([[np.cos(yaw),-np.sin(yaw),0],[np.sin(yaw),np.cos(yaw),0],[0,0,1]])
+        if kind == "C":
+            pitch,roll=np.deg2rad([20,10])
+            Ry=np.array([[np.cos(pitch),0,np.sin(pitch)],[0,1,0],[-np.sin(pitch),0,np.cos(pitch)]])
+            Rx=np.array([[1,0,0],[0,np.cos(roll),-np.sin(roll)],[0,np.sin(roll),np.cos(roll)]])
+            attitude=attitude@Ry@Rx
+        spacecraft(emit, center, attitude, view, lambda p: .245*(p @ basis), h, wings, detail=False)
+        # Body frames at the two bus centers, drawn with the actual schematic attitudes.
+        for index,letter in enumerate("xyz"):
+            direction=attitude[:,index] @ basis
+            end=center+.77*direction
+            emit(r"\draw[black!80,line width=.47pt,-{Stealth[length=2.7pt]}] " + path([center,end]) + ";")
+            labelpos=end+.13*unit(direction)
+            emit(rf"\node[tag,font=\scriptsize,inner sep=.5pt] at {coord(labelpos)} {{${letter}_{{\mathrm{{{kind}}}}}$}};")
+        name="Target" if kind=="T" else "Chaser"
+        offset=np.array([.76,.61 if kind=="T" else -.72])
+        emit(rf"\node[tag,anchor=west] at {coord(center+offset)} {{{name} $\mathcal{{F}}_{{\mathrm{{{kind}}}}}$}};")
+    emit(r"\coordinate (zoom) at (3.65,-.30);")
+    return output
+
+
+def local_panel():
+    output = []
+    emit = output.append
+    scale = .323
+    view = unit(np.array([-.40, -.84, .38]))
+    right = unit(np.cross([0, 0, 1], view))
+    up = np.cross(view, right)
+    basis = scale*np.stack([right, up], axis=1)
+
+    def project(points):
+        return np.asarray(points) @ basis
+
+    def stroke(points, style, closed=False):
+        tail = " -- cycle;" if closed else ";"
+        emit(rf"\draw[{style}] " + path(project(points)) + tail)
+
+    def fill(points, color, opacity=1):
+        emit(rf"\fill[{color},opacity={opacity}] " + path(project(points)) + " -- cycle;")
+
+    def label(text, point, anchor="west", style=""):
+        emit(rf"\node[tag,anchor={anchor},{style}] at {coord(point)} {{{text}}};")
+
+    def callout(text, point, position, anchor="west", color="black!71"):
+        emit(rf"\draw[{color},line width=.39pt] " + path([point, position]) + ";")
+        label(text, position, anchor, color)
+
+    center = np.zeros(3)
+    port = np.array([-1.5,0,0])
+    capture = np.array([-3.,0,0])
+    mouth = np.array([-6.3,0,0])
+    axis = np.array([-1.,0,0])
+    chaser = np.array([3.6,-9.0,-1.35])
+    sphere_radius = 6.
+    half_angle = np.deg2rad(35)
+    circular = ring(axis)
+    rays = np.cos(half_angle)*axis + np.sin(half_angle)*circular
+
+    def boundary(radius):
+        b = rays @ port
+        return port + (-b + np.sqrt(b*b-port@port+radius**2))[:,None]*rays
+
+    def silhouette(points):
+        d = project(points-port)
+        slopes = d[:,1]/d[:,0]
+        return [int(np.argmin(slopes)),int(np.argmax(slopes))]
+
+    def skin(near, far):
+        a, b = silhouette(far)
+        return np.array([near[a],far[a],far[b],near[b]])
+
+    # Back surfaces sit under the constraint geometry and hardware.
+    emit(rf"\fill[geocol!1.8] (0,0) circle ({sphere_radius*scale:.3f});")
+    emit(rf"\draw[sphere] (0,0) circle ({sphere_radius*scale:.3f});")
+    equator = ring(np.array([0.,0.,1.]), sphere_radius)
+    stroke(equator, "black!27,line width=.34pt,densely dotted", True)
+
+    first = port + rays/np.cos(half_angle)
+    inner = boundary(sphere_radius)
+    outer = boundary(sphere_radius+.5)
+    last = port + 5.75*rays/np.cos(half_angle)
+    fill(skin(first,last), "conecol!9")
+    fill(last, "conecol!9", .82)
+    fill(skin(first,outer), "conecol!20", .77)
+    fill(outer, "conecol!26", .58)
+    for rim, style in [(first,"conecol!75!black,line width=.46pt"),
+                       (last,"conecol!66,line width=.50pt"),
+                       (inner,"conecol!75!black,line width=.42pt,densely dashed"),
+                       (outer,"conecol!81,line width=.57pt")]:
+        stroke(rim, style, True)
+    for tangent in silhouette(last):
+        stroke([first[tangent],last[tangent]], "conecol!76,line width=.52pt")
+        stroke([port,first[tangent]], "conecol!66,line width=.39pt,densely dotted")
+
+    top_generator = circular[silhouette(last)[0]]
+    angle = np.linspace(0,half_angle,28)
+    arc = port + 3.02*(np.outer(np.cos(angle),axis) + np.outer(np.sin(angle),top_generator))
+    stroke(arc, "conecol!85!black,line width=.42pt")
+    label(r"$\vartheta_{\mathrm{c}}$", project(arc[len(arc)//2])+[-.06,.02],
+          "east", "conecol!85!black")
+
+    # Camera cone and boresight: use the same orientation for the bus and optics.
+    camera = unit(port-chaser + 2.12*up)
+    wing = unit(np.cross([0,0,1],camera))
+    attitude = np.stack([camera,wing,np.cross(camera,wing)], axis=1)
+    aperture = chaser + .67*camera
+    fov_rim = aperture + 2.73*camera + 1.63*ring(camera)
+    v = project(fov_rim-aperture)
+    axis2 = unit(project(camera))
+    cross2 = np.array([-axis2[1],axis2[0]])
+    sides = (v @ cross2)/(v @ axis2)
+    i,j = np.argmin(sides),np.argmax(sides)
+    fill([aperture,fov_rim[i],fov_rim[j]], "geocol!10", .92)
+    fill(fov_rim, "geocol!8", .84)
+    stroke(fov_rim, "geocol!61,line width=.40pt", True)
+    for index in [i,j]:
+        stroke([aperture,fov_rim[index]], "geocol!57,line width=.42pt")
+    stroke([aperture,aperture+2.18*camera],
+           "geocol!85!black,line width=.58pt,-{Stealth[length=3pt]}")
+    label(r"$\vect{e}_{\mathrm{C}}$", project(aperture+2.34*camera)+[-.02,.12],
+          "south east", "geocol!85!black")
+    # Keep the center-to-center position line legible across the FOV.
+    stroke([center,chaser],
+           "black!80,line width=.62pt,-{Stealth[length=3.25pt]},shorten >=11pt")
+    label(r"$\brho$", project(.42*chaser)+[-.04,-.09], "north")
+
+    spacecraft(emit, project(center), np.eye(3), view, project, (.95,.75,.57), 1.22)
+    stroke([[-.95,0,0],port], "black!76,line width=1.05pt")
+    rim = port + ring(axis,.20,56)
+    fill(rim,"metal!55")
+    stroke(rim,"black!70,line width=.43pt", True)
+    stroke([port,[-7.7,0,0]], "geocol!85!black,line width=.55pt,densely dashed,-{Stealth[length=3pt]}")
+    spacecraft(emit, project(chaser), attitude, view, project, (.67,.50,.45), 1.16)
+    emit(rf"\filldraw[fill=solar!50,draw=black!70,line width=.39pt] {coord(project(aperture))} circle (1.6pt);")
+
+    spin = unit(np.array([.33,.19,1.]))
+    stroke([.66*spin,3.43*spin], "spincol!82!black,line width=.70pt,-{Stealth[length=3.2pt]}")
+    spin_loop = 2.57*spin + ring(spin,.53,80)[6:73]
+    stroke(spin_loop, "spincol!86!black,line width=.53pt,-{Stealth[length=2.6pt]}")
+    label(r"$\bs$", project(3.43*spin)+[.07,.01], "south west", "spincol!80!black")
+
+    sphere_mark = sphere_radius*scale*np.array([np.cos(.64),np.sin(.64)])
+    callout(r"Operation sphere $\rhos$", sphere_mark, [1.55,1.58])
+    cone_mark = project(.69*last[silhouette(last)[0]] + .31*first[silhouette(last)[0]])
+    callout(r"Approach cone $\Kset$", cone_mark, [-2.15,1.47], "east", "conecol!77!black")
+    label(r"Target", [.46,.70])
+    label(r"Chaser", project(chaser)+[.25,-.46], "north")
+    fov_edge = project(fov_rim)
+    mark = fov_edge[np.argmax(fov_edge[:,0] + .8*fov_edge[:,1])]
+    callout("FOV", mark, [1.70,.57], "west", "geocol!70!black")
+    label(r"$\bnp$", project([-7.75,0,0])+[-.16,.04], "east", "geocol!86!black")
+
+    for point, color, pos, anchor, text in [
+        (port, "black!83", [-.11,-.63], "north west", r"$\bpport$"),
+        (capture, "red!64!black", [-.86,-1.00], "north", r"$\bpcap$"),
+        (mouth, "conecol!75!black", [-2.47,-.62], "east", r"$\brhom$"),
+    ]:
+        emit(rf"\fill[{color}] {coord(project(point))} circle (1.35pt);")
+        callout(text, project(point), pos, anchor, color)
+    patch = project(outer)
+    point = patch[np.argmin(patch[:,1] + .62*patch[:,0])]
+    callout(r"Mouth region $\Km$", point, [-2.24,-1.66], "east", "conecol!77!black")
+    return output
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("orbit_file", type=Path)
+    parser.add_argument("local_file", type=Path)
+    args = parser.parse_args()
+    args.orbit_file.write_text("\n".join(orbital_panel())+"\n")
+    args.local_file.write_text("\n".join(local_panel())+"\n")

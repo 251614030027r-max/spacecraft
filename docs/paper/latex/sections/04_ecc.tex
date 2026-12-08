@@ -2,7 +2,7 @@
 
 \subsection{Macro-Step Decision Process and Learning Objective}\label{sec:mdp}
 
-The decision process is posed at the time scale of the stages, so that each transition, from the instant $t_{k}$ at which a macro step begins, carries the complete outcome of one execution command. The decision state $x\in\Xset$ comprises the joint state $X$, the time $t$, the propellant used $\Delta v$, the task parameters, and the internal state of the execution layer (mode, hold reference, and record of the previous stage). Executing a command $\bb$ from $x$ until the next decision induces the macro-step kernel $\PE(x',r\,|\,x,\bb)$ of the execution layer, where $r$ is the reward of the macro step and $\bb$ is an intent in $\Aset$ or a direct entry (Section~\ref{sec:screening}). At $t_{k}$, the policy proposes an intent $\ba_{k}\in\Aset$, and the command selected by coordination runs until the macro step ends. The policy and the critics read the same observation
+The decision process is posed at the time scale of the stages, so that each transition, from the instant $t_{k}$ at which a macro step begins, carries the complete outcome of one execution command. The decision state $x\in\Xset$ comprises the joint state $X$, the time $t$, the propellant used $\Delta v$, the task parameters, and the internal state of the execution layer (mode, hold reference, and record of the previous stage). Executing a command $b$ from $x$ until the next decision induces the macro-step kernel $\PE(x',r\,|\,x,b)$ of the execution layer, where $r$ is the reward of the macro step and $b$ is an intent in $\Aset$ or a direct entry (Section~\ref{sec:screening}). At $t_{k}$, the policy proposes an intent $\ba_{k}\in\Aset$, and the command selected by coordination runs until the macro step ends. The policy and the critics read the same observation
 \begin{equation}\label{eq:obs}
 \begin{aligned}
 \bo=\bigl[\,&\underbrace{\rho,\ (\bR_{\mathrm{s}}^{\T}\bv)^{\T}}_{\text{relative motion}},\ \underbrace{\psi,\ \dlat,\ \sin\varphi,\ \cos\varphi,\ \Omega,\ \beta,\ (\bR_{\mathrm{s}}^{\T}\bn)^{\T}}_{\text{window geometry}},\\
@@ -23,13 +23,13 @@ where $\bar\Phi>0$ caps the potential and $T_{\mathrm{go}}(x)$ is the earliest n
 
 \subsection{Execution-Opportunity Coordination}\label{sec:screening}
 
-Coordination supplies each decision with the opportunities that the execution layer can realize from the current state and intervenes only where a missed opportunity cannot be recovered. At a decision state, the execution layer can realize two kinds of task opportunities: an entry or a descent reached by holding an intent over the next stages, and an entry planned directly from the current state.
+Coordination supplies each decision with the opportunities that the execution layer can realize from the current state and intervenes at the last nominal window before the entry-arrival limit. At a decision state, the execution layer can realize two kinds of task opportunities: an entry or descent predicted under a held intent over the next stages, and an entry planned directly from the current state.
 
 \begin{definition}[Mode prediction]\label{def:pred}
-The mode prediction is the map $\Mpred:\Xset\times\Aset\to\{0,1\}\times[0,\Tp]\times\R_{\ge0}$, $(x,\bb)\mapsto(\ehat,\tauhat,\dvhat)$. With the intent $\bb$ held, it generates the stage goals \eqref{eq:goal} and the stage plans of Problem~2 under \eqref{eq:pred} for up to $\Tp/h$ stages, treats a rejected stage as a hold, and applies the descent condition of Table~\ref{tab:modes} and the entry condition \eqref{eq:entry} every $\Tm$ along the planned path. It stops at the first event, at $\Tp$, at the deadline, or when the planned propellant exhausts the budget. The flag $\ehat=1$ indicates that an entry or the descent is reached, $\tauhat$ is the duration from $t$ to this event or to the stop of the prediction, and $\dvhat$ is the predicted velocity increment up to the event, including the planned entry transfer.
+The mode prediction is the map $\Mpred:\Xset\times\Aset\to\{0,1\}\times[0,\Tp]\times\R_{\ge0}$, $(x,\bb)\mapsto(\ehat,\tauhat,\dvhat)$. With the intent $\bb$ held, it generates the stage goals \eqref{eq:goal} and the stage plans of Problem~2 under \eqref{eq:pred} for up to $\Tp/h$ stages, treats a rejected stage as a hold, and applies the descent condition of Table~\ref{tab:modes} and the entry condition \eqref{eq:entry} every $\Tm$ along the planned path. It stops at the first event, at $\Tp$, at the deadline, or when the planned propellant exhausts the budget. The flag $\ehat=1$ indicates that an entry or the descent is reached, $\tauhat$ is the duration from $t$ to this event or to the stop of the prediction, and $\dvhat$ is the planned stage expenditure up to the event or stop, plus the planned transfer expenditure for an entry event.
 \end{definition}
 
-The mode prediction works on the double integrator and does not solve the near-field MPC; it predicts a mode switch of the execution layer, not a capture or a value. Besides the proposal, it is evaluated for the grid $\Gset=\{-1,0,1\}^{2}$, which covers the action box with its center, edge midpoints, and vertices. The grid intents that realize an opportunity within the budget are
+The mode prediction uses the double-integrator plans to identify the onset of entry or descent; it is recomputed at each decision. Besides the proposal, it is evaluated for the grid $\Gset=\{-1,0,1\}^{2}$, which covers the action box with its center, edge midpoints, and vertices. The grid intents that realize an opportunity within the budget are
 \begin{equation}\label{eq:realizable}
 \Gr(x)=\bigl\{\bb\in\Gset:\ \ehat(x,\bb)=1,\ \ \Delta v+\dvhat(x,\bb)\le\Bmax\bigr\}.
 \end{equation}
@@ -42,18 +42,11 @@ Intents reach an entry only through the entry condition \eqref{eq:entry}, within
 \end{equation}
 and its execution $\launch(\tauL)$ starts the entry transfer toward $\hat{\brho}_{\mathrm{m}}(t+\tauL)$ at once. The direct entry is thus an execution command of the execution layer, not an intent in $\Aset$.
 
-\begin{figure}[t]
-\centering
-\includegraphics{figures/fig_coord.pdf}
-\caption{Coordination map \eqref{eq:coord}. A proposal is executed unless it realizes no opportunity at the last window, where it is replaced by the direct entry or, failing that, by the nearest realizable grid intent; a replacement costs $\cI$ in the training reward.}
-\label{fig:coord}
-\end{figure}
-
-Opportunities are decisive when no later pass can replace them. The decision state is at the last window,
+The nominal pass timing determines when coordination may intervene. The decision state belongs to the last-window set,
 \begin{equation}\label{eq:lastwindow}
 \Xlw=\bigl\{x\in\Xset:\ \taup\le\Tp,\ \ t+\taup+\Ts>\te\bigr\},
 \end{equation}
-when the next pass falls within the prediction horizon and the following one after $\te$, that is, when $\taup\le\Tp$ and $\eta<1$ in \eqref{eq:eta}. The execution command is selected by priority (Fig.~\ref{fig:coord}),
+when the next pass falls within the prediction horizon and the following one after $\te$, that is, when $\taup\le\Tp$ and $\eta<1$ in \eqref{eq:eta}. The execution command is selected by priority,
 \begin{equation}\label{eq:coord}
 \Cmap(x,\ba)=\begin{cases}
 \ba, & \ehat(x,\ba)=1,\\
@@ -62,11 +55,11 @@ when the next pass falls within the prediction horizon and the following one aft
 \ba, & \text{otherwise},
 \end{cases}
 \end{equation}
-where $\ba^{\star}(x,\ba)=\argmin_{\bb\in\Gr(x)}\norm{\bb-\ba}$ is the realizable grid intent nearest to the proposal, with ties broken by the earlier predicted event and then by a fixed order of the grid. The rule never changes a proposal that realizes an opportunity by itself, so that the closing pace and the encounter timing remain those of the policy, and it intervenes only at the last window. There, it prefers the direct entry, which starts the entry phase immediately, and otherwise changes the intent as little as possible; if neither exists, the proposal is executed. Whether an executed entry ends in capture is decided by the truth dynamics. Since $\Mpred$ and the entry planner are deterministic, $\Cmap$ is a deterministic function of $(x,\ba)$ whose value is an intent or a direct entry, for both of which $\PE$ is defined.
+where $\ba^{\star}(x,\ba)=\argmin_{\bb\in\Gr(x)}\norm{\bb-\ba}$ is the realizable grid intent nearest to the proposal, with ties broken by the earlier predicted event and then by a fixed order of the grid. The rule preserves an intent with its own predicted opportunity and intervenes only at the last window, giving priority to immediate entry. Since $\Mpred$ and the entry planner are deterministic, $\Cmap$ defines a deterministic map from $(x,\ba)$ to an intent or a direct-entry command, for both of which $\PE$ is defined.
 
 \subsection{Execution-Consistent Learning With Intervention Feedback}\label{sec:learning}
 
-Learning has to evaluate the loop that the policy actually faces and, at the same time, credit the policy only with the task progress that it realizes itself. Coordination is therefore part of the loop in training and evaluation, with the coordinated macro-step kernel
+Learning has to evaluate the loop that the policy actually faces and, at the same time, distinguish self-realized opportunities from replacements. Coordination is therefore part of the loop in training and evaluation, with the coordinated macro-step kernel
 \begin{equation}\label{eq:PC}
 \PC(x',r\,|\,x,\ba)=\PE\bigl(x',r\,|\,x,\Cmap(x,\ba)\bigr),
 \end{equation}
@@ -81,7 +74,7 @@ For a policy $\pi$, a function $Q$ on $\Xset\times\Aset$, and a fixed entropy te
 &\times\E_{\pi}\bigl[Q(x',\ba')-\alpha\log\pi(\ba'|\bo')\bigr]\Bigr],
 \end{aligned}
 \end{equation}
-whose fixed point is denoted $Q^{\pi}$. The analysis is stated on the decision state $x$; the networks below read $\bo$ in its place, which approximates $x$ under partial observation.
+whose fixed point is denoted $Q^{\pi}$. The analysis uses the complete decision state $x$ to characterize the coordinated value; the networks operate on the compact observation $\bo$ under partial observation.
 
 \begin{proposition}[Coordinated value]\label{prop:screen}
 Let transitions be collected by proposing $\ba_{k}\sim\pi(\cdot\,|\,\bo_{k})$, executing $\Cmap(x_{k},\ba_{k})$, and recording $(x_{k},\ba_{k},\rtil_{k},x_{k+1},\chi_{k+1})$.
@@ -91,12 +84,29 @@ Let transitions be collected by proposing $\ba_{k}\sim\pi(\cdot\,|\,\bo_{k})$, e
 \end{enumerate}
 \end{proposition}
 
-\textit{Proof:} (i)~The predictions leave $x_{k}$ unchanged, and $\Cmap$ is a deterministic function of $(x_{k},\ba_{k})$. By the definition of $\PE$, the pair $(x_{k+1},r_{k})$ is therefore distributed according to $\PE(\cdot\,|\,x_{k},\Cmap(x_{k},\ba_{k}))=\PC(\cdot\,|\,x_{k},\ba_{k})$, regardless of how $\ba_{k}$ was sampled. The training reward is a function of $(x_{k},\ba_{k},r_{k},x_{k+1})$ and $\chi_{k+1}$ a function of $x_{k+1}$, so the conditional expectation of the target formed with $\ba'\sim\pi(\cdot\,|\,\bo_{k+1})$ is \eqref{eq:bellman} at $(x_{k},\ba_{k})$. (ii)~With $V^{\pi}(x')=\E_{\pi}[Q^{\pi}(x',\ba')-\alpha\log\pi(\ba'|\bo')]$, define $U^{\pi}(x,\bb)=\E_{\PE(\cdot|x,\bb)}[r+\gamma\Phi(x')-\Phi(x)+\gamma(1-\chi')V^{\pi}(x')]$. By \eqref{eq:PC} and \eqref{eq:shaping}, the fixed-point equation reads $Q^{\pi}(x,\ba)=U^{\pi}(x,\Cmap(x,\ba))-\cI\,\iota(x,\ba)$, and the two cases follow from $\iota(x,\ba_{1})$ and $\iota(x,\ba_{2})$. \hfill$\square$
+\textit{Proof:} (i)~The predictions leave $x_{k}$ unchanged and $\Cmap$ is deterministic. By the definition of $\PE$, the conditional law of $(x_{k+1},r_{k})$ is
+\[
+\PE(\cdot\,|\,x_{k},\Cmap(x_{k},\ba_{k}))=\PC(\cdot\,|\,x_{k},\ba_{k}).
+\]
+With the reward transformation \eqref{eq:shaping}, $\chi_{k+1}$ determined by $x_{k+1}$, and $\ba'\sim\pi(\cdot\,|\,\bo_{k+1})$, the conditional expected target is \eqref{eq:bellman} at $(x_{k},\ba_{k})$.
 
-Storing the proposal makes the critics evaluate the loop that the policy actually faces, and the policy gradient acts on the proposal through them; storing the execution command would evaluate the execution layer alone, and the direct entry lies outside the action space. Without the intervention cost, Proposition~\ref{prop:screen}(ii) shows that the coordinated value cannot distinguish a proposal that realizes its own opportunity from one that relies on replacement whenever both lead to the same execution command, so that the task outcome credits the policy for progress made by the execution layer. The intervention cost restores this distinction by exactly $\cI$. Safety filtering stores the uncertified action and penalizes \cite{pizarro2025ral} or marks \cite{lu2025eaai} the corrections; here, the intervention acts on task opportunities, and its cost has the meaning given by Proposition~\ref{prop:screen}. The following proposition bounds how much the cost changes the objective.
+(ii)~Let $V^{\pi}(x')=\E_{\pi}[Q^{\pi}(x',\ba')-\alpha\log\pi(\ba'|\bo')]$ and define
+\[
+\begin{aligned}
+U^{\pi}(x,b)=\E_{\PE(\cdot|x,b)}\bigl[&r+\gamma\Phi(x')-\Phi(x)\\
+&+\gamma(1-\chi')V^{\pi}(x')\bigr].
+\end{aligned}
+\]
+By \eqref{eq:PC} and \eqref{eq:shaping}, the fixed-point equation becomes
+\[
+Q^{\pi}(x,\ba)=U^{\pi}(x,\Cmap(x,\ba))-\cI\,\iota(x,\ba).
+\]
+The two cases follow from the two indicator values. \hfill$\square$
+
+Storing the proposal makes the critics evaluate the loop that the policy actually faces, and the policy gradient acts on the proposal through them; storing the execution command instead would change the meaning of the critic action, and direct entry lies outside the policy action space. Without the intervention cost, Proposition~\ref{prop:screen}(ii) shows that the coordinated value cannot distinguish a proposal that realizes its own opportunity from one that relies on replacement whenever both lead to the same execution command, so that the task outcome credits the policy for progress made by the execution layer. For these proposals, the intervention cost restores the distinction by exactly $\cI$. Safety filtering stores the uncertified action and penalizes \cite{pizarro2025ral} or marks \cite{lu2025eaai} the corrections; here, the intervention acts on task opportunities, and its cost has the meaning given by Proposition~\ref{prop:screen}. The following proposition bounds how much the cost changes the objective.
 
 \begin{proposition}[Objective trade-off]\label{prop:tradeoff}
-For a policy class $\Pi$, let $J(\pi)$ be the expected discounted sum of $\rtil_{k}+\cI\,\iota_{k}+\alpha\mathcal{H}(\pi(\cdot\,|\,\bo_{k}))$ on the coordinated loop, where $\mathcal{H}$ is the policy entropy, that is, the entropy-regularized shaped objective without intervention cost, and let $N_{\mathrm{I}}(\pi)=\E\bigl[\sum_{k}\gamma^{k}\iota_{k}\bigr]$ be the discounted number of replacements. Training maximizes $J-\cI N_{\mathrm{I}}$. If $\pi_{\mathrm{c}}^{\ast}$ maximizes $J-\cI N_{\mathrm{I}}$ and $\pi_{0}^{\ast}$ maximizes $J$ over $\Pi$, then $N_{\mathrm{I}}(\pi_{\mathrm{c}}^{\ast})\le N_{\mathrm{I}}(\pi_{0}^{\ast})$ and
+For a fixed policy class $\Pi$ and entropy temperature $\alpha$, let $J(\pi)$ be the expected discounted sum of $\rtil_{k}+\cI\,\iota_{k}+\alpha\mathcal{H}(\pi(\cdot\,|\,\bo_{k}))$ on the coordinated loop, where $\mathcal{H}$ is the policy entropy, that is, the entropy-regularized shaped objective without intervention cost, and let $N_{\mathrm{I}}(\pi)=\E\bigl[\sum_{k}\gamma^{k}\iota_{k}\bigr]$ be the discounted number of replacements. Training maximizes $J-\cI N_{\mathrm{I}}$. If $\pi_{\mathrm{c}}^{\ast}$ maximizes $J-\cI N_{\mathrm{I}}$ and $\pi_{0}^{\ast}$ maximizes $J$ over $\Pi$, then $N_{\mathrm{I}}(\pi_{\mathrm{c}}^{\ast})\le N_{\mathrm{I}}(\pi_{0}^{\ast})$ and
 \begin{equation}\label{eq:tradeoff}
 0\le J(\pi_{0}^{\ast})-J(\pi_{\mathrm{c}}^{\ast})\le\cI\bigl[N_{\mathrm{I}}(\pi_{0}^{\ast})-N_{\mathrm{I}}(\pi_{\mathrm{c}}^{\ast})\bigr].
 \end{equation}
@@ -104,10 +114,10 @@ For a policy class $\Pi$, let $J(\pi)$ be the expected discounted sum of $\rtil_
 
 \textit{Proof:} The left inequality follows from the optimality of $\pi_{0}^{\ast}$ for $J$. The optimality of $\pi_{\mathrm{c}}^{\ast}$ for $J-\cI N_{\mathrm{I}}$ gives $J(\pi_{\mathrm{c}}^{\ast})-\cI N_{\mathrm{I}}(\pi_{\mathrm{c}}^{\ast})\ge J(\pi_{0}^{\ast})-\cI N_{\mathrm{I}}(\pi_{0}^{\ast})$, which is the right inequality; together with the left one, it yields $N_{\mathrm{I}}(\pi_{\mathrm{c}}^{\ast})\le N_{\mathrm{I}}(\pi_{0}^{\ast})$. \hfill$\square$
 
-The intervention cost thus trades the objective against the reliance on replacements: the loss in $J$ is at most $\cI$ times the replacements saved. Since $\Phi=0$ at termination, the shaping terms sum to $-\Phi(x_{0})$, so the bound also holds for the discounted, entropy-regularized return; it concerns this training objective under exact optimization.
+The loss in $J$ is thus at most $\cI$ times the discounted replacements saved. Since $\Phi=0$ at termination, the discounted shaping terms telescope to $-\Phi(x_{0})$, for a fixed initial-state distribution, so the bound also holds for the discounted, entropy-regularized return; it concerns this training objective under exact optimization.
 
 \begin{algorithm}[t]
-\caption{ECC Decision and Learning Loop (T: Training Only)}
+\caption{ECC Decision and Learning Loop}
 \label{alg:ecc}
 \small
 \begin{algorithmic}[1]
@@ -117,7 +127,7 @@ The intervention cost thus trades the objective against the reliance on replacem
   \State Predict $\Mpred(x,\bb)$ for $\bb\in\Gset\cup\{\ba\}$; form $\Gr(x)$
   \State If $\ehat(x,\ba)=0$ and $x\in\Xlw$, solve \eqref{eq:longentry} for $\tauL(x)$
   \State Execute $\Cmap(x,\ba)$ of \eqref{eq:coord} until the macro step ends
-  \State $\rtil\gets r+\gamma\Phi(x')-\Phi(x)-\cI\,\iota(x,\ba)$; store $(\bo,\ba,\rtil,\bo',\chi')$ in $\mathcal{D}$ \Comment{T}
+  \State Compute $\rtil$ by \eqref{eq:shaping}; store $(\bo,\ba,\rtil,\bo',\chi')$ in $\mathcal{D}$ \Comment{T}
   \State Update the critics and the actor by \eqref{eq:target}--\eqref{eq:piloss} \Comment{T}
 \EndFor
 \end{algorithmic}
@@ -130,4 +140,4 @@ Q_{\mathrm{tg}}&=\rtil+\gamma(1-\chi')\Bigl[\min_{i}Q_{\vect{\zeta}_{i}^{-}}(\bo
 \mathcal{L}(\vect{\zeta}_{i})&=\E\bigl[(Q_{\vect{\zeta}_{i}}(\bo,\ba)-Q_{\mathrm{tg}})^{2}\bigr],\label{eq:qloss}\\
 \mathcal{L}(\vect{\theta})&=\E\Bigl[\alpha\log\pi_{\vect{\theta}}(\ba_{\vect{\theta}}\,|\,\bo)-\min_{i}Q_{\vect{\zeta}_{i}}(\bo,\ba_{\vect{\theta}})\Bigr],\label{eq:piloss}
 \end{align}
-where $\ba'\sim\pi_{\vect{\theta}}(\cdot\,|\,\bo')$, $\ba_{\vect{\theta}}\sim\pi_{\vect{\theta}}(\cdot\,|\,\bo)$, and the expectations are taken over the replay buffer. The execution layer contributes no value target; Algorithm~\ref{alg:ecc} summarizes the loop.
+where $\ba'\sim\pi_{\vect{\theta}}(\cdot\,|\,\bo')$, $\ba_{\vect{\theta}}\sim\pi_{\vect{\theta}}(\cdot\,|\,\bo)$, and the expectations are taken over the replay samples and the indicated policy draws. Algorithm~\ref{alg:ecc} summarizes the loop, with T marking training-only operations.

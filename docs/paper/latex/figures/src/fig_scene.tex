@@ -1,5 +1,27 @@
 \documentclass[border=1pt]{standalone}
 \input{preamble}
+\definecolor{oceanlight}{HTML}{E6F0F6}
+\definecolor{oceandark}{HTML}{B9D0DF}
+\definecolor{landmass}{HTML}{8FAEA9}
+\definecolor{solar}{HTML}{3C6382}
+\definecolor{solargrid}{HTML}{A6BECE}
+\definecolor{metal}{HTML}{CBD2D7}
 \begin{document}
-\input{scene_body}
+\begin{tikzpicture}[font=\footnotesize,line cap=round,line join=round,>=Stealth,
+  tag/.style={inner sep=1pt},
+  orbitfront/.style={geocol!76!black,line width=.57pt},
+  orbitback/.style={geocol!54,thin,densely dashed},
+  orbitlabel/.style={geocol!64!black,line width=.39pt},
+  eci/.style={black!81,line width=.51pt,-{Stealth[length=3pt]}},
+  sphere/.style={black!55,line width=.48pt,densely dashed},
+  callout/.style={black!59,line width=.45pt,densely dashed}]
+  \begin{scope}[shift={(0,2.82)},scale=.93]
+    \input{scene_orbit}
+  \end{scope}
+  \node[tag] at (0,1.00) {(a)};
+  \begin{scope}[shift={(0,-1.15)},scale=.93]
+    \input{scene_body}
+  \end{scope}
+  \node[tag] at (0,-3.22) {(b)};
+\end{tikzpicture}
 \end{document}

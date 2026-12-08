@@ -15,7 +15,7 @@
   % spin axis
   \draw[->,thick,spincol] (0,0,0) -- (0,0,3.0) node[anchor=south] {$\bs$};
   % sweep cone: base circle and two generators
-  \draw[geocol!60,thin] plot[domain=0:360,samples=90,smooth] ({\R*cos(\x)},{\R*sin(\x)},{\H});
+  \draw[geocol!75,line width=.55pt] plot[domain=0:360,samples=90,smooth] ({\R*cos(\x)},{\R*sin(\x)},{\H});
   \node[geocol,anchor=west] at ({1.02*\R*cos(5)},{1.02*\R*sin(5)},{\H}) {sweep cone};
   % rotation direction of the port
   \draw[->,geocol] plot[domain=226:262,samples=20] ({1.09*\R*cos(\x)},{1.09*\R*sin(\x)},{\H});
@@ -26,7 +26,7 @@
   \draw[geocol] plot[domain=0:\bet,samples=20] ({0.75*sin(\x)*cos(\psip)},{0.75*sin(\x)*sin(\psip)},{0.75*cos(\x)});
   \node[geocol] at ({0.95*sin(\bet/2)*cos(\psip)},{0.95*sin(\bet/2)*sin(\psip)},{0.95*cos(\bet/2)}) {$\beta$};
   % phase arc on the cone circle from the port to the LOS meridian
-  \draw[very thick,red!70!black] plot[domain=\psip:\psil,samples=40] ({\R*cos(\x)},{\R*sin(\x)},{\H});
+  \draw[->,very thick,red!70!black] plot[domain=\psip:\psil,samples=40] ({\R*cos(\x)},{\R*sin(\x)},{\H});
   \node[red!70!black,anchor=south] at ({\R*cos(276)},{\R*sin(276)},{\H+0.04}) {$\varphi$};
   % meridian of the line of sight (dotted)
   \draw[densely dotted] plot[domain=0:\lam,samples=30] ({\L*sin(\x)*cos(\psil)},{\L*sin(\x)*sin(\psil)},{\L*cos(\x)});

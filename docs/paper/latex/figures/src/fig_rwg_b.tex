@@ -1,30 +1,31 @@
 \documentclass[border=1pt]{standalone}
 \input{preamble}
 \begin{document}
-% Analytic port--line-of-sight angle (8) under constant phase rates Omega(1+kappa) (Proposition 1(iii));
-% beta = 85 deg, lambda = 90 deg, initial phase 110 deg; time normalized by the spin period.
+% Representative analytic curves from the alignment equation.
+% The plotting constants set the example shape and are not experiment settings.
 \begin{tikzpicture}[font=\footnotesize]
 \begin{axis}[
-  width=5.4cm, height=3.7cm,
-  xmin=0, xmax=0.65, ymin=0, ymax=205,
-  xtick={0,0.2,0.4,0.6}, ytick={0,60,120,180}, axis lines*=left,
-  xlabel={$\tau/\Ts$}, ylabel={$\hat\psi(\tau)$ (deg)},
-  xlabel style={yshift=3pt}, ylabel style={yshift=-4pt},
+  width=5.65cm,height=3.76cm,
+  xmin=0,xmax=0.64,ymin=0,ymax=187,
+  xtick={0,0.25,0.5},xticklabels={$0$,$1/4$,$1/2$},
+  ytick={0,35,90,180},yticklabels={$0$,$35$,$90$,$180$},
+  axis lines*=left,
+  xlabel={$\tau/\Ts$},ylabel={$\hat\psi(\tau)$ (deg)},
+  xlabel style={yshift=3pt},ylabel style={yshift=-3pt},
   tick label style={font=\scriptsize},
-  legend style={font=\scriptsize,at={(0.5,1.02)},anchor=south,draw=none,fill=none,legend columns=2,column sep=4pt,row sep=-2pt,inner sep=1pt},
-  legend cell align=left,
-  tick style={black}, axis line style={black}]
-\fill[gatecol!16] (axis cs:0,0) rectangle (axis cs:0.65,35);
-\addplot[black,densely dotted,thin,forget plot] coordinates {(0,35) (0.65,35)};
-\node[anchor=north west,inner sep=1.5pt,font=\scriptsize] at (axis cs:0,35) {gate $\psig$};
-\addplot[black,thick,domain=0:0.65,samples=301] {acos(cos(90)*cos(85)+sin(90)*sin(85)*cos(110-360*1.35*x))};
-\addlegendentry{meet, $\kappa>0$}
-\addplot[kgold,thick,dashed,domain=0:0.65,samples=301] {acos(cos(90)*cos(85)+sin(90)*sin(85)*cos(110-360*x))};
-\addlegendentry{wait, $\kappa=0$}
-\addplot[kgray,thick,dashdotted,domain=0:0.65,samples=301] {acos(cos(90)*cos(85)+sin(90)*sin(85)*cos(110-360*0.65*x))};
-\addlegendentry{accompany, $\kappa<0$}
-\addplot[black!40,densely dotted,thick,domain=0:0.65,samples=301] {acos(cos(130)*cos(85)+sin(130)*sin(85)*cos(110-360*x))};
-\addlegendentry{no window, $|\dlat|>\psig$}
+  legend style={font=\scriptsize,at={(.49,1.025)},anchor=south,draw=none,fill=none,
+    legend columns=2,column sep=4pt,row sep=-2pt,inner sep=1.3pt},
+  legend cell align=left,tick style={black},axis line style={black}]
+\fill[gatecol!16] (axis cs:0,0) rectangle (axis cs:.64,35);
+\addplot[black!76,densely dotted,thin,forget plot] coordinates {(0,35) (.64,35)};
+\addplot[black,thick,domain=0:.64,samples=241] {acos(cos(108-360*1.34*x))};
+\addlegendentry{Meet, $\kappa=0.34$}
+\addplot[spincol!88!black,thick,dashed,domain=0:.64,samples=241] {acos(cos(108-360*x))};
+\addlegendentry{Wait, $\kappa=0$}
+\addplot[geocol!93!black,thick,dashdotted,domain=0:.64,samples=241] {acos(cos(108-360*.66*x))};
+\addlegendentry{Accompany, $\kappa=-0.34$}
+\addplot[black!63,densely dotted,thick,domain=0:.64,samples=241] {acos(sin(140)*cos(108-360*x))};
+\addlegendentry{Off cone, $|\dlat|>\psig$}
 \end{axis}
 \end{tikzpicture}
 \end{document}
