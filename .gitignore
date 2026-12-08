@@ -1,0 +1,25 @@
+﻿*.pt
+*.pth
+*.ckpt
+*.h5
+*.onnx
+*.mat
+# 训练产物：默认不进版本库，发布证据时用显式 force-add
+*.zip
+events.out.tfevents.*
+**/tensorboard/
+**/checkpoints/
+*.json.partial
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/
+.idea/
+models/
+.pytest_cache/
+scratchpad/
+# 运行输出：logs/ 与 eval/ 下的子目录全部是本机产物；证据用 git add -f 发布到 evidence/<实验ID>/
+logs/
+eval/*/
+local_artifacts/
