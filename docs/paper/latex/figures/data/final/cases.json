@@ -1,0 +1,234 @@
+{
+  "A": {
+    "opening": 303000,
+    "seed": 60,
+    "time": 109.0,
+    "deadline": 198.4,
+    "delta_v": 0.7730140838862641,
+    "event": "success",
+    "modes": [
+      [
+        "stage",
+        0,
+        28
+      ],
+      [
+        "bridge",
+        28,
+        72
+      ],
+      [
+        "descent",
+        72,
+        109
+      ]
+    ],
+    "decisions": [
+      {
+        "t": 0,
+        "a": [
+          0.4396936893463135,
+          -0.3163191080093384
+        ],
+        "kind": "keep",
+        "event": 1,
+        "pred": 26,
+        "pred_kind": "entry",
+        "actual": null
+      },
+      {
+        "t": 16,
+        "a": [
+          0.20848512649536133,
+          -0.17751622200012207
+        ],
+        "kind": "keep",
+        "event": 1,
+        "pred": 12,
+        "pred_kind": "entry",
+        "actual": 28
+      }
+    ],
+    "min_margins": {
+      "collision_clearance_m": 0.6155256507003268,
+      "union_margin_m": 0.6040414912349661,
+      "fov_margin_deg": 31.58653481796416,
+      "radial_envelope_margin_m_s": 0.009941725344245964,
+      "total_speed_margin_m_s": 0.23101683645308535,
+      "axial_envelope_margin_m_s": 0.017293007881470104
+    }
+  },
+  "A_SAC": {
+    "opening": 303000,
+    "seed": 60,
+    "time": 108.8,
+    "event": "success",
+    "delta_v": 0.7485100108937649,
+    "deadline": 198.4
+  },
+  "B": {
+    "opening": 303006,
+    "seed": 60,
+    "time": 86.8,
+    "deadline": 197.6,
+    "delta_v": 0.8709028490268511,
+    "event": "success",
+    "modes": [
+      [
+        "bridge",
+        0,
+        50
+      ],
+      [
+        "descent",
+        50,
+        86.8
+      ]
+    ],
+    "decisions": [
+      {
+        "t": 0,
+        "a": [
+          0.4486844539642334,
+          0.8283179998397827
+        ],
+        "kind": "launch",
+        "event": 0,
+        "pred": 48,
+        "actual": 0,
+        "time_to_pass": 23.887008507071485,
+        "candidate_events": 0
+      }
+    ]
+  },
+  "B_SAC": {
+    "opening": 303006,
+    "seed": 60,
+    "time": 197.6,
+    "deadline": 197.6,
+    "delta_v": 1.5405628547039592,
+    "event": "timeout",
+    "modes": [
+      [
+        "stage",
+        0,
+        190
+      ],
+      [
+        "descent",
+        190,
+        197.6
+      ]
+    ]
+  },
+  "C": {
+    "opening": 303035,
+    "seed": 60,
+    "time": 143.8,
+    "deadline": 169.1,
+    "delta_v": 1.538390231140996,
+    "event": "success",
+    "modes": [
+      [
+        "stage",
+        0,
+        30
+      ],
+      [
+        "bridge",
+        30,
+        48
+      ],
+      [
+        "hold",
+        48,
+        50
+      ],
+      [
+        "bridge",
+        50,
+        76
+      ],
+      [
+        "hold",
+        76,
+        78
+      ],
+      [
+        "stage",
+        78,
+        84
+      ],
+      [
+        "descent",
+        84,
+        143.8
+      ]
+    ],
+    "decision": {
+      "t": 78,
+      "a": [
+        -0.9999257326126099,
+        0.5614538192749023
+      ],
+      "kind": "correct",
+      "event": 0,
+      "pred": 48,
+      "a_exec": [
+        0,
+        1
+      ],
+      "alt_t": 6,
+      "actual": 84,
+      "time_to_pass": 4.738956838876719,
+      "remaining_dv": 2.136070065154539,
+      "candidates": [
+        [
+          -1,
+          -1,
+          null
+        ],
+        [
+          -1,
+          0,
+          null
+        ],
+        [
+          -1,
+          1,
+          null
+        ],
+        [
+          0,
+          -1,
+          6
+        ],
+        [
+          0,
+          0,
+          8
+        ],
+        [
+          0,
+          1,
+          6
+        ],
+        [
+          1,
+          -1,
+          6
+        ],
+        [
+          1,
+          0,
+          8
+        ],
+        [
+          1,
+          1,
+          6
+        ]
+      ]
+    }
+  }
+}

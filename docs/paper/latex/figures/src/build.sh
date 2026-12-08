@@ -3,7 +3,7 @@
 # Usage: sh build.sh [name ...]   (run from figures/src)
 set -e
 cd "$(dirname "$0")"
-python3 gen_scene.py scene_body.tex
+python3 gen_scene.py scene_orbit.tex scene_body.tex
 names="$*"
 [ -z "$names" ] && names=$(ls fig_*.tex | sed 's/\.tex$//')
 for n in $names; do

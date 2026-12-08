@@ -25,7 +25,7 @@ bar = upper bound; tilde = transformed; Δ = increment only; upright subscripts 
 | ρ_s, ℓ_m, K_m | operation-sphere radius, mouth band, mouth region | II-B |
 | v_b(d), v_f, v_mg | braking envelope of distance d, envelope floor speed, radial braking margin | II-B |
 | S, d_clr, ϑ_v, ϑ_fov, v̄_m, ρ̄ | safe set, clearance, boresight–port angle, field-of-view bound, speed bound in K_m, range bound | II-B |
-| R_cap, e_p, e_v, e_att, e_ω | docking attitude in F_T; position, velocity, attitude, angular-velocity capture errors (eq. errors) | II-B |
+| R_cap, e_p, e_v, e_att, e_ω | docking attitude in F_T; scalar position, velocity, attitude and angular-velocity capture error magnitudes (eq. errors) | II-B |
 | S_cap, t_c, T_hold | capture set, capture time (∞ if not captured), holding time | II-B |
 | T_d, B̄, c_t, c_f | deadline, budget, time and propellant weights | II-C |
 | t̄_e, T_r | latest entry arrival (absolute time), terminal reserve | II-C |
@@ -53,11 +53,11 @@ bar = upper bound; tilde = transformed; Δ = increment only; upright subscripts 
 | r_term, χ, G, γ | terminal reward, termination flag, task return, per-decision discount | IV-A |
 | Φ, T_go, Φ̄, τ_m, κ̄, |·|_2π | potential (weight c_t), earliest nominal time-to-go (App. B), cap (>0), nominal closing time, phase-rate bound, wrapped angle | IV-A |
 | π_θ, Q_ζi, ζ_i^- | policy, critics, target-critic parameters | IV-C |
-| 𝓜, ê, τ̂, Δv̂ | mode prediction, predicted event flag, event duration from t, propellant | IV-B |
+| 𝓜, ê, τ̂, Δv̂ | mode prediction, predicted entry/descent flag, duration to event or stop, planned velocity increment (including entry transfer if applicable) | IV-B |
 | 𝒢, 𝒢_r, 𝒞, a* | grid intents, realizable grid intents, coordination map, nearest realizable grid intent | IV-B |
 | 𝒯_L, τ_L, entry(τ_L), 𝒳_lw | direct-entry arrival durations, direct-entry arrival duration, direct entry (execution command), last-window states | IV-B |
 | P_C, 𝓑^π, Q^π, Υ | coordinated kernel, soft Bellman operator, its fixed point; Υ feedback law in Problem 1 (II-C) | IV-C |
 | r̃, ι=𝕀[·], c_I, U^π, V^π | training reward (shaping and intervention cost), replacement indicator, intervention cost, value of the execution command, soft state value | IV-C |
 | J, N_I, Π, π*_c, π*_0 | objective without intervention cost, discounted number of replacements, policy class, optimal policies with and without the cost | IV-C |
 | α, 𝓗, Q_tg, 𝓛, 𝒟 | fixed entropy temperature, policy entropy, critic target, losses, replay buffer | IV-C |
-| k_1, k_2, φ_r, c_w | auxiliary unit vectors, line-of-sight azimuth, cosine argument (proofs) | App |
+| k_1, φ_r, c_w | auxiliary unit vector, line-of-sight azimuth, cosine argument (proofs) | App |

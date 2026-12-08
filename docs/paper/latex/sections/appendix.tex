@@ -2,17 +2,17 @@
 
 \section{PROOFS}\label{app:proofs}
 
-\textit{Proof of Lemma~\ref{lem:window}:} Let $\vect{k}_{1}$ be the unit vector orthogonal to $\bs$ in the meridian plane of the line of sight and $\vect{k}_{2}=\bs\times\vect{k}_{1}$, so that $\er=\cos\lambda\,\bs+\sin\lambda\,\vect{k}_{1}$. Under \eqref{eq:pred}, the port direction after a time $\tau$ is $\hat{\bn}(\tau)=\cos\beta\,\bs+\sin\beta\,(\cos(\Omega\tau-\varphi)\,\vect{k}_{1}+\sin(\Omega\tau-\varphi)\,\vect{k}_{2})$, and $\cos\hat\psi(\tau)=\hat{\bn}(\tau)^{\T}\er$ gives \eqref{eq:theta}. Let $c_{\mathrm{w}}=(\cos\psig-\cos\lambda\cos\beta)/(\sin\lambda\sin\beta)$. Since $\sin\lambda\sin\beta>0$ and the cosine decreases on $[0,\pi]$, $\hat\psi(\tau)\le\psig$ is equivalent to $\cos(\varphi-\Omega\tau)\ge c_{\mathrm{w}}$. Because $\cos\lambda\cos\beta+\sin\lambda\sin\beta=\cos\dlat$ and $|\dlat|,\psig\in[0,\pi]$, $c_{\mathrm{w}}>1$ is equivalent to $|\dlat|>\psig$, in which case no $\tau$ satisfies the inequality. If $c_{\mathrm{w}}\le-1$, it holds for every $\tau$, consistent with $\phw=\pi$. Otherwise, with the phase difference taken modulo $2\pi$ in $[-\pi,\pi]$, it holds if and only if $|\varphi-\Omega\tau|\le\arccos c_{\mathrm{w}}=\phw$, an interval of length $2\phw/\Omega$ centered at $\tau=\varphi/\Omega$, where $\cos\hat\psi=\cos\dlat$, and repeated with the period $\Ts$. \hfill$\square$
+\textit{Proof of Lemma~\ref{lem:window}:} Let $\vect{k}_{1}$ be the unit vector orthogonal to $\bs$ in the line-of-sight meridian. Then $\er=\cos\lambda\,\bs+\sin\lambda\,\vect{k}_{1}$ and the rotating port has projections $\cos\beta$ on $\bs$ and $\sin\beta\cos(\varphi-\Omega\tau)$ on $\vect{k}_{1}$. Their dot product gives \eqref{eq:theta}. With $c_{\mathrm{w}}=(\cos\psig-\cos\lambda\cos\beta)/(\sin\lambda\sin\beta)$, the gate is equivalent to $\cos(\varphi-\Omega\tau)\ge c_{\mathrm{w}}$. Since the maximum alignment cosine is $\cos\dlat$, $c_{\mathrm{w}}>1$ precisely when $|\dlat|>\psig$. For $c_{\mathrm{w}}\le-1$, the gate holds throughout the spin ($\phw=\pi$). For $-1<c_{\mathrm{w}}\le1$, monotonicity of cosine on $[0,\pi]$ gives the half-width $\arccos c_{\mathrm{w}}$ of the wrapped phase difference in $[-\pi,\pi]$. The interval repeats with period $\Ts$, with duration $2\phw/\Omega$ and center $\varphi/\Omega$. \hfill$\square$
 
 \textit{Window duration and latitude offset:} Since $\partial c_{\mathrm{w}}/\partial\lambda=(\cos\beta-\cos\psig\cos\lambda)/(\sin^{2}\lambda\sin\beta)$, for fixed $\beta$ the half-width $\phw$ is largest at $\cos\lambda=\cos\beta/\cos\psig$. With the port axis along the body $x$-axis and spin-axis offsets of $10$--$20^{\circ}$, $\beta\in[70^{\circ},110^{\circ}]$; there, with $\psig=35^{\circ}$, the maximizer lies within $5^{\circ}$ of $\lambda=\beta$, and $\phw$ at $\dlat=0$ is within $0.3^{\circ}$ of its maximum.
 
-\textit{Proof of Proposition~\ref{prop:rwg}:} (i)~The relation $\dot\rho=\er^{\T}\bv=v_{\mathrm{r}}$ is immediate, and $\dot{\vect{e}}_{\mathrm{r}}=(\bv-v_{\mathrm{r}}\er)/\rho$. Since $\bs=\cos\lambda\,\er+\sin\lambda\,\epol$, differentiating $\cos\lambda=\bs^{\T}\er$ with $\bs$ fixed gives $-\sin\lambda\,\dot\lambda=\bs^{\T}\dot{\vect{e}}_{\mathrm{r}}=\sin\lambda\,v_{\mathrm{pol}}/\rho$, i.e., $\dot\lambda=-v_{\mathrm{pol}}/\rho$, and $\dot{\dlat}=\dot\lambda$ because $\beta$ is constant under \eqref{eq:pred}. Let $\varphi_{\mathrm{r}}$ be the azimuth of $\er$ about $\bs$, so that $\partial\er/\partial\varphi_{\mathrm{r}}=\bs\times\er$ with $\norm{\bs\times\er}=\sin\lambda$ and $\eaz=-\bs\times\er/\sin\lambda$. Projecting $\dot{\vect{e}}_{\mathrm{r}}$ onto $\bs\times\er$ yields $\sin^{2}\lambda\,\dot\varphi_{\mathrm{r}}=-\sin\lambda\,v_{\mathrm{az}}/\rho$. The phase is the azimuth of the line of sight relative to that of the port, which advances at the rate $\Omega$; this gives the third relation of \eqref{eq:localkin}.
+\textit{Proof of Proposition~\ref{prop:rwg}:} (i)~Differentiation of $\brho=\rho\er$ gives $\dot\rho=v_{\mathrm{r}}$ and $\dot{\vect{e}}_{\mathrm{r}}=(\bv-v_{\mathrm{r}}\er)/\rho$. Since $\bs=\cos\lambda\,\er+\sin\lambda\,\epol$ is fixed, differentiating $\cos\lambda=\bs^{\T}\er$ yields $\dot\dlat=\dot\lambda=-v_{\mathrm{pol}}/\rho$ ($\beta$ is constant). Let $\varphi_{\mathrm{r}}$ be the azimuth of $\er$ about $\bs$. Projection of $\dot{\vect{e}}_{\mathrm{r}}$ onto $\bs\times\er=-\sin\lambda\,\eaz$ gives $\sin^{2}\lambda\,\dot\varphi_{\mathrm{r}}=-\sin\lambda\,v_{\mathrm{az}}/\rho$. Subtracting the port azimuth rate $\Omega$ gives $\dot\varphi$ in \eqref{eq:localkin}.
 
 (ii)~With $v_{\mathrm{pol}}=\vpols=\mathrm{sgn}(\dlat)\min\{k_{\lambda}\rho|\dlat|,\bar v_{\mathrm{pol}}\}$, item~(i) gives $\dd|\dlat|/\dd t=-\min\{k_{\lambda}|\dlat|,\bar v_{\mathrm{pol}}/\rho\}<0$ for $\dlat\neq0$. Let $\bar\dlat=\bar v_{\mathrm{pol}}/(k_{\lambda}\bar\rho)$. Since $\rho\le\bar\rho$, while $|\dlat|>\bar\dlat$, $\dd|\dlat|/\dd t\le-\bar v_{\mathrm{pol}}/\bar\rho$, so $|\dlat|$ reaches $\bar\dlat$ within $(|\dlat(0)|-\bar\dlat)\bar\rho/\bar v_{\mathrm{pol}}$. Once $|\dlat|\le\bar\dlat$, $k_{\lambda}\rho|\dlat|\le\bar v_{\mathrm{pol}}$, the law is unsaturated, and $\dot{\dlat}=-k_{\lambda}\dlat$; since $|\dlat|$ keeps decreasing, the set is not left.
 
 (iii)~With $\rho$, $\lambda$, and $v_{\mathrm{az}}=\vazs$ constant, item~(i) gives $\dot\varphi=-\Omega(1+\kappa)$. Because $\lambda$ and $\beta$ are constant, the predicted port--line-of-sight angle obeys \eqref{eq:theta} with $\Omega\tau$ replaced by $\Omega(1+\kappa)\tau$, and Lemma~\ref{lem:window} applies with the rate $\Omega(1+\kappa)>0$. \hfill$\square$
 
-\section{POTENTIAL AND ADDITIONAL PARAMETERS}\label{app:params}
+\section{POTENTIAL AND NOMINAL TIME-TO-GO}\label{app:params}
 
 The earliest nominal time-to-go in \eqref{eq:potential} is the shortest duration after which the two levers of RWG can bring the chaser to the mouth point within a window,
 \begin{equation}\label{eq:tgo}
@@ -21,27 +21,4 @@ T_{\mathrm{go}}(x)=\min\Bigl\{&\tau\ge\tau_{\mathrm{m}}(x):\ t+\tau\le\te,\\
 &\min_{|\kappa|\le\bar\kappa}\bigl|\varphi-(1+\kappa)\Omega\tau\bigr|_{2\pi}\le\varphi_{\mathrm{w}}^{\beta}\Bigr\},
 \end{aligned}
 \end{equation}
-where $\tau_{\mathrm{m}}(x)$ is the nominal time to close to the entry range $\rho_{\mathrm{E}}$ at the largest stage speed admitted by the braking envelope, while the latitude law \eqref{eq:vlat} brings $|\dlat|$ within $\psig$, plus the shortest entry arrival time; $|\cdot|_{2\pi}$ wraps an angle to $[0,\pi]$, $\varphi_{\mathrm{w}}^{\beta}$ is the half-width \eqref{eq:halfwidth} on the sweep cone ($\lambda=\beta$), and $\bar\kappa=v_{\mathrm{a}}/(\Omega\rho\sin\beta)$ bounds the phase-rate ratio of Proposition~\ref{prop:rwg}(iii). If the set is empty, $\Phi=-\bar\Phi$. Table~\ref{tab:params2} lists the parameters that complement Table~\ref{tab:params}.
-
-\begin{table}[h]
-\caption{Additional Parameters}
-\label{tab:params2}
-\tablefont
-\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{7.4pc}>{\raggedright\arraybackslash}p{12.0pc}@{}}
-\hline
-Parameter & Value\\
-\hline
-Target size; rod radius & $1.24\times1.02\times0.74$ m; $0.05$ m\\
-$\bpport$; $\bpcap$; $\bnp$ (in $\FT$) & $[-1.5,0,0]^{\T}$ m; $[-3,0,0]^{\T}$ m; $[-1,0,0]^{\T}$\\
-Chaser inertia & diagonal $\approx(20.3,19.9,23.7)$ kg$\cdot$m$^{2}$, small products\\
-$\rhom$; $v_{\mathrm{in}}$; $v_{\mathrm{mg},\min}$ & $6.3$ m; $0.02$ m/s; $0.02$ m/s\\
-Deviation: hold; re-plan & $3$ m; $1$ m\\
-Descent range; $N$ (stage, entry) & $7$ m; $16$, $30$\\
-State scales in $\vect{W}$ & $75^{\circ}$, $20$ m, $0.05$ rad/s, $1.1$ m/s\\
-$w_{\mathrm{u}}$; $w_{N}$; $w_{\varepsilon}$; $\bar\varepsilon$ & $0.01$; $1000$; $10^{4}$; $2$\\
-SAC optimizer & learning rate $3\times10^{-4}$, batch $256$, buffer $10^{5}$\\
-SAC schedule & warm-up $200$ decisions, $2$ updates per transition, target rate $0.005$\\
-\hline
-\end{tabular*}
-\end{table}
+where $\tau_{\mathrm{m}}(x)$ is the nominal time to close to the entry range $\rho_{\mathrm{E}}$ at the largest stage speed admitted by the braking envelope, while the latitude law \eqref{eq:vlat} brings $|\dlat|$ within $\psig$, plus the shortest entry arrival time; $|\cdot|_{2\pi}$ wraps an angle to $[0,\pi]$, $\varphi_{\mathrm{w}}^{\beta}$ is the half-width \eqref{eq:halfwidth} on the sweep cone ($\lambda=\beta$), and $\bar\kappa=v_{\mathrm{a}}/(\Omega\rho\sin\beta)$ bounds the phase-rate ratio of Proposition~\ref{prop:rwg}(iii). If the set is empty, $\Phi=-\bar\Phi$.

@@ -7,7 +7,7 @@
   \filldraw[fill=geocol!14,draw=geocol!70] (1.2,0) rectangle (2.4,1.0);
   \filldraw[fill=gray!10,draw=gray!60,densely dashed] (5.2,0) rectangle (6.4,1.0);
   \node[geocol,anchor=south,inner sep=1pt] at (1.8,1.0) {next pass};
-  \node[gray!60!black,anchor=south,inner sep=1pt] at (5.8,1.0) {following pass};
+  
   \draw[geocol,densely dotted] (1.8,0) -- (1.8,1.0);
   \draw[gray!60!black,densely dotted] (5.8,0) -- (5.8,1.0);
   % axis
@@ -15,10 +15,11 @@
   \draw (0,-0.08) -- (0,0.08);
   \node[anchor=north,inner sep=2pt] at (0,-0.08) {$t$};
   % latest entry time and deadline
-  \fill[pattern=north east lines,pattern color=gray!40] (4.6,0) rectangle (6.9,1.0);
+  \fill[pattern=north east lines,pattern color=gray!32] (4.6,0) rectangle (6.9,1.0);
   \draw[thick,densely dashed] (4.6,0) -- (4.6,1.7);
   \node[anchor=south,inner sep=1pt] at (4.6,1.78) {$\te=\Td-\Tr$};
   \node[anchor=north east,inner sep=1.5pt,font=\scriptsize,gray!50!black,align=right] at (4.55,1.0) {latest entry\\arrival};
+  \node[gray!70!black,anchor=south,inner sep=1pt,font=\scriptsize] at (5.79,1.015) {following pass};
   \draw[thick] (6.9,0) -- (6.9,1.7);
   \node[anchor=south,inner sep=1pt] at (6.9,1.78) {$\Td$};
   \draw[<->] (4.6,1.5) -- node[above,inner sep=1pt] {$\Tr$} (6.9,1.5);
