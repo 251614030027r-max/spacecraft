@@ -1,0 +1,79 @@
+\documentclass{IEEEtaes}
+
+% Packages kept to the template set plus standard math/figure packages that
+% are available in every TeX Live distribution used by Overleaf.
+\usepackage{color,array,amsthm}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{placeins}
+
+\jvol{XX}
+\jnum{XX}
+\jmonth{XXXXX}
+\paper{1234567}
+\pubyear{2026}
+\doiinfo{TAES.2026.Doi Number}
+
+\newtheorem{assumption}{Assumption}
+\newtheorem{definition}{Definition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{property}{Property}
+\newtheorem{remark}{Remark}
+\setcounter{page}{1}
+% Cross-references to subsections read ``Section~III-C''.
+\makeatletter
+\renewcommand{\p@subsection}{\thesection-}
+\makeatother
+
+\input{macros}
+
+\raggedbottom
+% Float placement: allow several floats per page in the results section.
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.6}\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{5}\setcounter{dbltopnumber}{2}
+% Compact positive float spacing, without changing the TAES text layout.
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\hypersetup{hypertexnames=false,pdftitle={Autonomous Pre-Capture Approach to Tumbling Spacecraft: Execution-Feedback Coordination of Reinforcement Learning and Model Predictive Control},pdfsubject={Execution-feedback closed-loop coordination for tumbling-spacecraft pre-capture}}
+\begin{document}
+
+\title{Autonomous Pre-Capture Approach to Tumbling Spacecraft: Execution-Feedback Coordination of Reinforcement Learning and Model Predictive Control}
+
+\author{\todo{AUTHOR NAMES}}
+\affil{Hohai University, Changzhou, China}
+
+\receiveddate{Manuscript received XXXXX 00, 0000; revised XXXXX 00, 0000; accepted XXXXX 00, 0000.\\
+\todo{Funding information.}}
+
+\corresp{\todo{Corresponding author.}}
+
+\authoraddress{\todo{Author affiliations and e-mail addresses.}}
+
+\markboth{AUTHOR ET AL.}{EXECUTION-FEEDBACK RL--MPC FOR TUMBLING-SPACECRAFT PRE-CAPTURE}
+\maketitle
+
+\input{sections/00_abstract}
+\input{sections/01_introduction}
+\input{sections/02_problem}
+\input{sections/03_framework_rwg}
+\input{sections/04_ecc}
+\input{sections/05_experiments}
+\input{sections/06_conclusion}
+\section*{ACKNOWLEDGMENT}
+Anthropic Claude and OpenAI ChatGPT were used to assist with English drafting and editing, \LaTeX{} preparation, and figure-generation code in Sections I--VI and the Appendix. The simulation figures were generated from the recorded numerical experiments.
+
+\input{sections/appendix}
+
+\FloatBarrier
+\bibliographystyle{IEEEtaes}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,219 @@
+--- /tmp/v8base/main.tex	2026-12-07 03:28:10.000000000 +0000
++++ main.tex	2026-12-08 03:57:57.999310739 +0000
+@@ -42,7 +42,7 @@
+ \setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+ \setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+ \setlength{\intextsep}{10pt plus 2pt minus 2pt}
+-\hypersetup{pdftitle={Autonomous Pre-Capture Approach to Tumbling Spacecraft: Execution-Feedback Coordination of Reinforcement Learning and Model Predictive Control},pdfsubject={Editorial preview: experimental values retained from V5 pending final validation}}
++\hypersetup{hypertexnames=false,pdftitle={Autonomous Pre-Capture Approach to Tumbling Spacecraft: Execution-Feedback Coordination of Reinforcement Learning and Model Predictive Control},pdfsubject={Execution-feedback closed-loop coordination for tumbling-spacecraft pre-capture}}
+ \begin{document}
+ 
+ \title{Autonomous Pre-Capture Approach to Tumbling Spacecraft: Execution-Feedback Coordination of Reinforcement Learning and Model Predictive Control}
+@@ -67,6 +67,9 @@
+ \input{sections/04_ecc}
+ \input{sections/05_experiments}
+ \input{sections/06_conclusion}
++\section*{ACKNOWLEDGMENT}
++Anthropic Claude and OpenAI ChatGPT were used to assist with English drafting and editing, \LaTeX{} preparation, and figure-generation code in Sections I--VI and the Appendix. The simulation figures were generated from the recorded numerical experiments.
++
+ \input{sections/appendix}
+ 
+ \FloatBarrier
+--- /tmp/v8base/sections/00_abstract.tex	2026-12-07 06:43:38.000000000 +0000
++++ sections/00_abstract.tex	2026-12-08 03:53:16.223566660 +0000
+@@ -1,5 +1,5 @@
+ \begin{abstract}
+-Pre-capture of a tumbling noncooperative target before a deadline requires long-horizon task decisions to be coordinated with short-horizon constrained execution. In learning-guided model predictive control (MPC), a reinforcement learning (RL) policy decides and MPC executes, yet whether a decision turns into task progress is resolved only later by the executor. This article proposes execution-feedback closed-loop coordination (ECC) of RL and MPC. At every decision, the execution layer predicts with its own models whether the proposed intent provides an opportunity to initiate entry or terminal descent; at the last predicted window before the deadline, a proposal that provides none is replaced by a realizable alternative, when one exists. The policy is trained on the coordinated closed loop, and each replacement enters its training reward as an intervention cost, so that the coordinated values distinguish self-realized and replaced proposals that lead to the same execution command. A guidance law built on the cone swept by the rotating port gives the policy a two-dimensional intent space of approach pace and encounter timing. In six-degree-of-freedom Monte Carlo simulations, ECC raises the capture rate from $69.3\%$ for learning-guided MPC with the same execution architecture to $90.3\%$, completes the tasks that both capture about $7.0$~s earlier at similar propellant use, and maintains its capture-rate advantage under slower and faster spins and stronger nutation.
++Pre-capture of a tumbling noncooperative target before a deadline requires long-horizon task decisions to be coordinated with short-horizon constrained execution. In learning-guided model predictive control (MPC), a reinforcement learning (RL) policy decides and MPC executes, yet whether a decision turns into task progress is resolved only later by the executor. This article proposes execution-feedback closed-loop coordination (ECC) of RL and MPC. At every decision, the execution layer predicts with its own models whether the proposed intent provides an opportunity to initiate entry or terminal descent; at the last predicted window before the deadline, a proposal that provides none is replaced by a realizable alternative, when one exists. The policy is trained on the coordinated closed loop, and each replacement enters its training reward as an intervention cost, so that the coordinated values distinguish self-realized and replaced proposals that lead to the same execution command. A guidance law built on the cone swept by the rotating port gives the policy a two-dimensional intent space of approach pace and encounter timing. In six-degree-of-freedom Monte Carlo simulations, ECC raises the capture rate from $69.1\%$ for learning-guided MPC with the same execution architecture to $87.0\%$, completes tasks captured by both methods about $7.5$~s earlier at similar propellant use, and maintains its capture-rate advantage under slower and faster spins and stronger nutation.
+ \end{abstract}
+ 
+ \begin{IEEEkeywords}
+--- /tmp/v8base/sections/02_problem.tex	2026-12-07 06:51:20.000000000 +0000
++++ sections/02_problem.tex	2026-12-08 03:49:13.429327052 +0000
+@@ -33,7 +33,7 @@
+ The relative state and the attitude and angular velocity of the target are measured without error; the inertia of the target is unknown to the chaser.
+ \end{assumption}
+ 
+-The truth model uses the actual, nonisotropic target inertia. Under Assumption~\ref{ass:info}, online prediction uses an isotropic inertia approximation. The nominal attitude prediction used for guidance and planning holds the measured angular velocity constant over a look-ahead time $\tau$,
++The truth model uses the actual, nonisotropic target inertia. Under Assumption~\ref{ass:info}, the nominal model used for guidance, planning and near-field MPC drift compensation holds the measured angular velocity constant. The resulting attitude prediction over a look-ahead time $\tau$ is
+ \begin{equation}\label{eq:pred}
+ \hat{\bR}_{\mathrm{T}}(t+\tau)=\bR_{\mathrm{T}}(t)\exp\bigl(\tau\,\bw_{\mathrm{T}}(t)^{\times}\bigr),\qquad \tau\ge0,
+ \end{equation}
+--- /tmp/v8base/sections/05_experiments.tex	2026-12-07 06:54:02.000000000 +0000
++++ sections/05_experiments.tex	2026-12-08 03:51:21.003194974 +0000
+@@ -45,64 +45,60 @@
+ 
+ \textit{1) Scenario:} The target flies on a $500$-km circular orbit inclined at $45^{\circ}$, and both spacecraft are propagated by an adaptive Runge--Kutta integrator using the dynamics of Section~\ref{sec:dynamics}. The target is a homogeneous box with a grapple rod and port axis $\bnp=[-1,0,0]^{\T}$. Its initial attitude is uniformly distributed on $\SO$, and it tumbles freely at $2.1$--$2.7^{\circ}$/s about an axis $10$--$20^{\circ}$ from its body $z$-axis, giving $\Ts\in[133,171]$~s. The chaser parameters follow \cite{yang2025taes}; its inertia has small off-diagonal terms. The chaser starts in a uniformly random direction at a range of $12$--$16$~m, with relative speed at most $0.05$~m/s, boresight within $15^{\circ}$ of the port, and per-axis angular rates at most $0.005$~rad/s. Each task draws its deadline from $\mathcal{U}(140,200)$~s, so the latest entry arrival $\te\in[95,155]$~s is comparable to one spin period. Table~\ref{tab:params} lists the main parameters.
+ 
+-\textit{2) Compared methods:} SAC--MPC executes the proposed intent directly and is trained without intervention feedback. It differs from ECC only in the coordination and its feedback and is the core baseline. TD3--MPC replaces SAC by TD3 \cite{fujimoto2018td3} with its standard target-policy smoothing, delayed policy updates, and Gaussian exploration and serves as an alternative learner. The three learning methods share the execution architecture, the observation \eqref{eq:obs}, the action space, the networks, the potential \eqref{eq:potential}, the interaction budget, and the task distribution. MPC applies the near-field MPC of Section~\ref{sec:executor} from the initial instant with its reference at the capture point rotating with the target, without the decision, stage, and entry layers, and thus represents a single-layer constrained controller.
+-
+-\textit{3) Training and evaluation:} Each learning method is trained from zero in three runs with different seeds for $6000$ decisions. The test set consists of $192$ initial conditions drawn from the same distribution and disjoint from those of training. The final model of each run is evaluated on all of them with deterministic actions (the mean for SAC and ECC), giving $576$ test tasks per learning method; MPC is evaluated once on the $192$ initial conditions and paired with each run. Comparisons are paired on the initial conditions, and the $95\%$ confidence intervals of paired differences are obtained by a bootstrap that resamples the initial conditions within each training run ($10\,000$ resamples). The metrics are the capture rate, i.e., the share of tasks in which the capture pose is held before the deadline, the causes of failure, and the completion time and the velocity increment of captured tasks; differences of capture rates are given in percentage points (pp).
+-
++\textit{2) Compared methods:} SAC--MPC executes the proposed intent directly and is trained without intervention feedback. It differs from ECC only in the coordination and its feedback and is the core baseline. TD3--MPC replaces SAC by TD3 \cite{fujimoto2018td3} with its standard target-policy smoothing, delayed policy updates, and Gaussian exploration and serves as an alternative learner. The three learning methods share the execution architecture, the observation \eqref{eq:obs}, the action space, the networks, the potential \eqref{eq:potential}, the interaction budget, and the task distribution. A geometric staged MPC baseline, motivated by the moving-line-of-sight rendezvous strategy in \cite{dong2022aa}, approaches a preparation point outside the operation sphere using fixed-horizon planning and inertial tracking. It predicts the rotating port direction over a short horizon, then uses the near-field MPC to track the moving reference and descend along the port axis.
+ 
++\textit{3) Training and evaluation:} Each learning method is trained from scratch in three runs with different seeds for $8000$ decisions. The test set consists of $192$ initial conditions drawn from the same distribution and disjoint from those of training. The final model of each run is evaluated on all of them with deterministic actions (the mean for SAC and ECC), giving $576$ test tasks per learning method; staged MPC is evaluated once on the $192$ initial conditions. The metrics are capture rate, task outcomes, and completion time and velocity increment of captured tasks. Differences are paired on the initial conditions, and $95\%$ confidence intervals (CIs) are estimated using $10\,000$ bootstrap resamples. The learning-method comparisons resample within each run, whereas comparisons with staged MPC resample the common initial conditions across all three runs. Capture-rate differences are given in percentage points (pp).
+ 
+ \subsection{Training Process}\label{sec:learning-curves}
+ 
+ \begin{figure}[!tb]
+ \centering
+ \includegraphics[width=\columnwidth]{figures/fig_res_learn.pdf}
+-\caption{Learning process under exploration. (a) Capture rates over rolling windows of $100$ training tasks (mean and range across runs over their common support). (b) Replacements per training task of ECC, with individual runs and their mean over the common decision range.}
++\caption{Learning process under exploration. (a) True task return of the three learning methods. (b) Predicted opportunity and replacement rates of ECC proposals. Curves and bands are the mean and range across runs over rolling windows of $100$ completed tasks. Gray shading marks the initial $200$-decision exploration period.}
+ \label{fig:learning}
+ \end{figure}
+ 
++Fig.~\ref{fig:learning}(a) shows the true task return during training. Coordination acts from the beginning, allowing ECC to attain higher returns early, while the policy learns to use the execution opportunities. The proposal statistics in Fig.~\ref{fig:learning}(b) reveal the evolution of this behavior: the proportion of proposals predicting their own opportunity increases from $26.0\%$ in tasks completed within the first $200$ decisions to $52.6\%$ in those completed in the last $1000$ decisions. Over the same intervals, the share of all tasks captured without replacing any proposal rises from $22.0\%$ to $43.8\%$. The policy thus increasingly proposes intents that the executor predicts to be realizable, while coordination remains available at critical encounters.
++
++\subsection{Closed-Loop Pre-Capture Process}\label{sec:cases}
++
+ \begin{figure*}[t]
+ \centering
+-\includegraphics[width=\textwidth,trim=0 0bp 0 4bp,clip]{figures/fig_res_paths.pdf}
+-\caption{Relative trajectories in $\FT$ with a common orthographic view and metric scale. (a) Task~A: ECC through stage flight, entry transfer and descent. (b) Task~B: ECC and SAC--MPC at the last window. Circles, squares, triangles, diamonds and crosses mark the start, entry, descent, capture and timeout, respectively. Small dots in (a) mark subsequent stage decisions.}
++\includegraphics[width=\textwidth]{figures/fig_res_paths.pdf}
++\caption{Relative trajectories in $\FT$ with a common orthographic view and metric scale. (a) Task~A: ECC through stage flight, entry transfer and descent. (b) Task~B: ECC and SAC--MPC at the last window. Circles, squares, triangles, diamonds and crosses mark the start, entry, descent, capture and timeout, respectively; the small dot in (a) marks the second stage decision.}
+ \label{fig:paths}
+ \end{figure*}
+ 
+-
+-Fig.~\ref{fig:learning}(a) shows the capture rates of the behavior policies during training, including exploration. Coordination acts on the initial policy, giving ECC a high starting capture rate that improves to around $90\%$; SAC--MPC and TD3--MPC improve from lower starting rates. The replacement frequency in Fig.~\ref{fig:learning}(b) generally decreases from its early levels, although it varies across runs and rises again near the end of their common range. The deterministic evaluation below then assesses the trained policies and their execution behavior under common test conditions.
+-
+-\subsection{Closed-Loop Pre-Capture Process}\label{sec:cases}
+-
+-
+-
+ \begin{figure*}[t]
+ \centering
+ \includegraphics[width=\textwidth]{figures/fig_res_taskA.pdf}
+-\caption{Closed-loop response of ECC in Task~A. (a) Capture errors and tolerances. (b) Body-frame wrench and actuator bounds. (c) Range, geometric constraints and speed margins. Dotted vertical lines indicate mode switches; the solid line marks capture. Range and $\psi$ are sampled every $2$~s; other signals at the control period. All panels share the task time axis. Speed margins are shown only in their applicable regions (radial outside $\Km$, axial and relative speed inside).}
++\caption{Closed-loop response of ECC in Task~A. (a) Capture errors and tolerances. (b) Minimum clearance and constraint margins and peak actuator utilization in successive $1$-s intervals. Utilization is the largest absolute component divided by its per-axis limit. Capture errors are sampled at the end of each interval; speed margins are shown only in their applicable regions.}
+ \label{fig:caseA}
+ \end{figure*}
+ 
++Three tasks of the first training run illustrate the principal execution behaviors. Task~A is the first common capture in which ECC does not replace a proposal; Task~B is the first capture with coordination in which SAC--MPC times out; Task~C illustrates a grid replacement followed by a realized mode event.
+ 
+-Two test tasks of the first training run, selected by rules fixed in advance, show the closed loop at the level of the physical state: Task~A is the first task that ECC captures without replacement and SAC--MPC also captures, and Task~B the first in which ECC replaces a proposal and captures whereas SAC--MPC times out.
+-
+-\textit{1) Task A, complete pre-capture:} The task starts with a latitude offset of $38^{\circ}$, too large for nominal alignment (Fig.~\ref{fig:paths}(a)). During stage flight, the latitude law reduces the offset to $13^{\circ}$ while the policy regulates the closing pace. The entry transfer starts at $58$~s while the port still faces away ($\psi\approx140^{\circ}$). By targeting the predicted mouth at arrival, the transfer brings the chaser into the rotating approach cone; the apparent curved path in $\FT$ reflects the relative motion in the rotating frame. Terminal descent begins at $116$~s, and the four errors enter the capture tolerances before capture at $160.9$~s (Fig.~\ref{fig:caseA}(a)). The recorded collision and corridor clearances, field-of-view angle and applicable speed margins satisfy their respective bounds (Fig.~\ref{fig:caseA}(c)). The force and torque components briefly reach their bounds during the maneuver (Fig.~\ref{fig:caseA}(b)). Both ECC and SAC--MPC capture this task.
++\textit{1) Task A, complete pre-capture:} During stage flight, the latitude law reduces the magnitude of the initial offset from about $16^{\circ}$ to less than $1^{\circ}$ while the policy adjusts the approach pace and encounter timing. At $28$~s the entry transfer starts while the port still faces away ($\psi\approx96^{\circ}$). By targeting the predicted mouth at arrival, the transfer brings the chaser into the rotating approach cone (Fig.~\ref{fig:paths}(a)); terminal descent begins at $72$~s and capture is achieved at $109$~s. The capture errors converge within their tolerances, the geometric and applicable speed margins remain positive, and the actuator utilization reaches but does not exceed its limit (Fig.~\ref{fig:caseA}).
+ 
+ \begin{figure*}[t]
+ \centering
+ \includegraphics[width=\textwidth]{figures/fig_res_mech.pdf}
+-\caption{Execution-opportunity predictions. (a) Intent history in Task~A, predicted mode-event durations (cross: no event), remaining phase and latitude offset. (b) Candidate predictions at $48$~s in Task~A (star: proposal; filled circles: budget-feasible events, labeled by time to event in seconds) and the first decision in Task~B.}
++\caption{Execution-opportunity prediction and coordination. (a) In Task~A, the retained intents and predicted entry times, with phase and latitude evolution during stage flight. (b) In Task~C, the proposal and the selected grid intent at the holding decision ($78$~s); filled circles denote budget-feasible predicted events, labeled by time to event. The subsequent position-error history marks the realized descent.}
+ \label{fig:mech}
+ \end{figure*}
+ 
+-Fig.~\ref{fig:mech}(a) shows how the policy shapes the encounter without closing at full pace throughout. After an initial closing intent, it requests slight radial recession at $16$~s while adjusting the along-sweep motion, then resumes closing and reverses the along-sweep intent at the last decision. The forecast at $16$~s finds no event, but the state is not at the last window. The forecasts at $32$ and $48$~s both identify the actual entry start at $58$~s; the proposal is retained even though several grid intents also offer a realizable entry (Fig.~\ref{fig:mech}(b)). This illustrates the role of coordination in preserving realizable policy decisions as the encounter develops.
++Fig.~\ref{fig:mech}(a) shows the decisions underlying this trajectory. With the first intent held, the predicted entry lies $26$~s ahead. At the second decision the policy moderates both closing and along-sweep motion; the new forecast identifies entry $12$~s later, coinciding with the actual entry start at $28$~s. Both proposals are retained. This behavior connects the policy's continuous decisions to the mode transitions that realize task progress.
+ 
+ \begin{figure}[!tb]
+ \centering
+ \includegraphics[width=\columnwidth]{figures/fig_res_last.pdf}
+-\caption{Task~B: execution modes and encounter geometry. Vertical lines mark capture, latest entry arrival and deadline; horizontal dotted lines denote the alignment gate and latitude bounds.}
++\caption{Task~B: execution modes, range, alignment and capture position error. The vertical reference lines indicate the initial nominal pass, capture, latest entry arrival and task deadline. Horizontal reference lines denote the ordinary entry gates and capture position tolerance.}
+ \label{fig:caseB}
+ \end{figure}
+ 
+-\textit{2) Task B, last window:} The initial latitude offset is $67^{\circ}$, and the next nominal pass, predicted $21.3$~s ahead, is the last before $\te$ (Fig.~\ref{fig:paths}(b)). With limited stage speed and finite latitude regulation, neither the proposal nor any of the nine grid intents predicts a mode event over $\Tp$ (Fig.~\ref{fig:mech}(b)). Coordination executes the direct-entry command, planning from the current state to the moving mouth without the ordinary range and alignment gates. The transfer reduces both the latitude offset and the port--line-of-sight angle, permitting descent and capture at $89.5$~s (Fig.~\ref{fig:caseB}). Under SAC--MPC, the port passes while the line of sight is still outside the nominal window; no entry forms and the task ends in timeout. The two trajectories illustrate the complementary role of direct entry when the ordinary stage intents provide no predicted opportunity.
++\textit{2) Task B, last-window direct entry:} The next nominal pass, predicted $23.9$~s ahead, is the last before $\te$. The initial range is outside the ordinary entry range, and neither the proposal nor any grid intent predicts a mode event within $\Tp$. Coordination launches a direct-entry transfer toward the moving mouth, followed by descent and capture at $86.8$~s (Fig.~\ref{fig:paths}(b)). Without this alternative, SAC--MPC remains in stage flight through the first pass; it reaches descent only at $190$~s and does not capture before the deadline (Fig.~\ref{fig:caseB}).
++
++\textit{3) Task C, grid coordination:} At a later holding decision ($78$~s), the proposed intent requests recession, and no mode event is predicted within $\Tp$. Six grid intents offer a predicted descent, and coordination selects the feasible intent $[0,1]^{\T}$ nearest to the proposal. As shown in Fig.~\ref{fig:mech}(b), the predicted descent $6$~s ahead is realized at $84$~s, and the task terminates in capture. Together, the three cases illustrate how ECC preserves realizable decisions, introduces an entry transfer when ordinary intents offer no opportunity, and adjusts an intent to realize a predicted transition.
+ 
+ \subsection{Comparative Performance}\label{sec:main}
+ 
+@@ -110,61 +106,61 @@
+ \caption{Paired Comparisons on the Test Set}
+ \label{tab:paired}
+ \tablefont
+-\setlength{\tabcolsep}{1.3pt}
++\setlength{\tabcolsep}{1.0pt}
+ \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}
+ \hline
+ \multicolumn{4}{@{}l}{\textit{Capture outcomes}}\\
+ Comparison & Difference (pp) & Only A/B & Both\\
+ \hline
+-ECC vs.\ SAC--MPC & $+21.0$ $[17.2,24.7]$ & $134/13$ & $386$\\
+-ECC vs.\ TD3--MPC & $+17.7$ $[14.1,21.5]$ & $124/22$ & $396$\\
+-ECC vs.\ MPC & $+45.0$ $[40.3,49.7]$ & $283/24$ & $237$\\
+-RWG vs.\ no RWG & $+21.9$ $[15.6,28.1]$ & $45/3$ & $60$\\
++ECC vs.\ SAC--MPC & $+17.9$ $[14.1,21.7]$ & $128/25$ & $373$\\
++ECC vs.\ TD3--MPC & $+13.7$ $[10.2,17.4]$ & $100/21$ & $401$\\
++ECC vs.\ Staged & $+40.1$ $[33.3,46.9]$ & $234/3$ & $267$\\
++RWG vs.\ no RWG & $+19.8$ $[14.1,25.5]$ & $38/0$ & $63$\\
+ \hline
+ \end{tabular*}
+ \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
+ \multicolumn{3}{@{}l}{\textit{Mean differences on common captures}}\\
+ Comparison & Time (s) & $\Delta v$ (m/s)\\
+ \hline
+-ECC vs.\ SAC--MPC & $-7.0$ $[-9.0,-5.2]$ & $+0.009$ $[-0.011,0.029]$\\
+-ECC vs.\ TD3--MPC & $-8.2$ $[-10.5,-6.0]$ & $-0.052$ $[-0.075,-0.030]$\\
+-ECC vs.\ MPC & $-37.7$ $[-41.0,-34.4]$ & $-0.51$ $[-0.55,-0.46]$\\
+-RWG vs.\ no RWG & $+0.2$ $[-0.8,1.1]$ & $+0.003$ $[-0.038,0.045]$\\
++ECC vs.\ SAC--MPC & $-7.5$ $[-9.7,-5.4]$ & $-0.017$ $[-0.038,0.005]$\\
++ECC vs.\ TD3--MPC & $-7.4$ $[-9.7,-5.2]$ & $-0.060$ $[-0.083,-0.038]$\\
++ECC vs.\ Staged & $-22.2$ $[-25.0,-19.5]$ & $-0.318$ $[-0.382,-0.255]$\\
++RWG vs.\ no RWG & $-0.1$ $[-2.1,1.9]$ & $+0.006$ $[-0.030,0.046]$\\
+ \hline
+ \end{tabular*}
+ \vspace{2pt}
+ 
+-\raggedright\footnotesize Brackets denote paired $95\%$ CIs. Only A/B counts exclusive captures. Learning comparisons: $576$ paired tasks over three runs; MPC is paired with each run on $192$ initial conditions. Fixed-intent comparison: $192$ tasks.
++\raggedright\footnotesize Brackets denote paired $95\%$ CIs. Only A/B counts exclusive captures. Learning comparisons: $576$ paired tasks; Staged denotes staged MPC, paired with each run on $192$ shared initial conditions. Fixed-intent comparison: $192$ tasks.
+ \end{table}
+ 
+ \begin{figure*}[t]
+ \centering
+ \includegraphics[width=\textwidth]{figures/fig_res_outcome.pdf}
+-\caption{Nominal test performance ($576$ tasks per learning method, $192$ for MPC). (a) Task outcomes and individual-run capture rates (small unsafe segments annotated with counts). (b) Cumulative capture proportion of all tasks. (c) Velocity increments of captured tasks (sample counts, quartiles, median and $1.5$ interquartile-range whiskers), with the budget marked by the dashed line.}
++\caption{Nominal test performance ($576$ tasks per learning method, $192$ for staged MPC). (a) Task outcomes and individual-run capture rates (unsafe segments annotated with counts). (b) Cumulative capture proportion of all tasks. (c) Velocity increments of captured tasks, with sample counts, quartiles, median, $1.5$ interquartile-range whiskers and outliers. The dashed line marks the propellant budget.}
+ \label{fig:outcome}
+ \end{figure*}
+ 
+-ECC captures $90.3\%$ of the test tasks, compared with $69.3\%$ for SAC--MPC, $72.6\%$ for TD3--MPC, and $45.3\%$ for MPC (Fig.~\ref{fig:outcome}(a)). With the same execution architecture, ECC raises the capture rate by $21.0$~pp over SAC--MPC and leads in all three runs (Table~\ref{tab:paired}). Timeouts account for nearly all failures of the learning methods, with no unsafe task for ECC in the nominal test.
++ECC captures $87.0\%$ of the test tasks, compared with $69.1\%$ for SAC--MPC, $73.3\%$ for TD3--MPC, and $46.9\%$ for staged MPC (Fig.~\ref{fig:outcome}(a)). With the same execution architecture, ECC raises the capture rate by $17.9$~pp over SAC--MPC and leads in all three runs (Table~\ref{tab:paired}). The improvement also holds over TD3--MPC, with a gain of $13.7$~pp. Timeouts account for nearly all unsuccessful tasks.
+ 
+-ECC also completes the approach earlier (Fig.~\ref{fig:outcome}(b)). On tasks captured by both ECC and SAC--MPC, ECC is $7.0$~s faster on average at comparable velocity increment, as quantified by the paired differences in Table~\ref{tab:paired}. The cumulative capture proportion and the captured-task distributions in Fig.~\ref{fig:outcome} thus show the improved completion performance at comparable propellant use. The comparison with single-layer MPC, which also fails through constraint violations and propellant exhaustion, demonstrates the value of the full staged architecture.
++ECC also completes the approach earlier (Fig.~\ref{fig:outcome}(b)). On tasks captured by both ECC and SAC--MPC, ECC is $7.5$~s faster on average at comparable velocity increment; relative to TD3--MPC, both time and propellant use decrease (Table~\ref{tab:paired}). These results show that the additional captures are accompanied by improved completion performance, rather than merely increased propellant expenditure. The comparison with staged MPC further demonstrates the value of the learned, opportunity-coordinated decision layer over geometry-based staged tracking.
+ 
+-Across the three ECC runs, $37$--$62\%$ of test decisions execute a proposal that predicts its own opportunity. Direct entries account for $14$--$18\%$ of decisions and grid replacements for $1$--$6\%$; the remaining proposals are executed without a predicted event under the coordination rule. This distribution illustrates the complementary roles of policy decisions and opportunity coordination. The median coordination time is $0.63$~s and the $95$th percentile is $1.33$~s over $1594$ test decisions (maximum $2.89$~s), below the $16$-s decision period (Python, CVXPY and CLARABEL under parallel desktop evaluation).
++In the nominal test, $52.4\%$ of ECC decisions retain an original proposal with a predicted opportunity. Direct entry and grid replacement account for $14.4\%$ and $3.0\%$, respectively, consistent with the complementary execution behaviors in Figs.~\ref{fig:mech} and \ref{fig:caseB}; the remaining proposals proceed without replacement under the coordination rule.
+ 
+ \subsection{Effectiveness of Rotation-Synchronized Window Guidance}\label{sec:rwg-validation}
+ 
+-RWG is checked with the fixed intent $[1,0]^{\T}$, flown once with RWG and once with a stage goal that only closes along the line of sight, under the same entry logic. The guidance improves the capture rate by $21.9$~pp, with comparable time and propellant use on common captures (Table~\ref{tab:paired}). A purely radial goal does not regulate latitude; by Lemma~\ref{lem:window}, no nominal pass is usable while $|\dlat|>\psig$. RWG steers the line of sight toward the cone, opening the window. With zero along-sweep intent, this comparison isolates the sweep-cone construction and latitude regulation.
++RWG is checked with the fixed intent $[1,0]^{\T}$, flown once with RWG and once with a stage goal that only closes along the line of sight, under the same entry logic. The guidance improves the capture rate from $32.8\%$ to $52.6\%$ ($19.8$~pp), with comparable time and propellant use on common captures (Table~\ref{tab:paired}). A purely radial goal does not regulate latitude; by Lemma~\ref{lem:window}, no nominal pass is usable while $|\dlat|>\psig$. RWG steers the line of sight toward the cone, opening the window. With zero along-sweep intent, this comparison isolates the sweep-cone construction and latitude regulation.
++
++\subsection{Performance Across Task Conditions}\label{sec:generalization}
+ 
+ \begin{figure}[!tb]
+ \centering
+-\includegraphics[width=\columnwidth,trim=0 4bp 0 10bp,clip]{figures/fig_res_cond.pdf}
+-\caption{Capture performance across (a) deadline bins ($150$, $135$, $141$, and $150$ tasks), (b) spin-rate bins ($288$ tasks per bin), and (c) spin-axis offsets ($576$ tasks per group). Error bars denote the range across the three runs; gray shading denotes out-of-distribution tests. Lines connect discrete bin estimates.}
++\includegraphics[width=\columnwidth]{figures/fig_res_cond.pdf}
++\caption{Capture performance across (a) deadline bins ($132$, $165$, $138$, and $141$ tasks), (b) spin-rate bins (alternating $306$ and $270$ tasks), and (c) spin-axis offsets ($576$ tasks per group). Error bars denote the range across the three runs; gray shading denotes out-of-distribution tests. Lines connect discrete bin estimates.}
+ \label{fig:cond}
+ \end{figure}
+ 
+-\subsection{Performance Across Task Conditions}\label{sec:generalization}
+-
+-\textit{1) Deadline:} ECC leads SAC--MPC most strongly in the two tighter deadline bins, by $26.7$~pp (Fig.~\ref{fig:cond}(a)). Tighter deadlines leave fewer passes before $\te$, making a missed opportunity more consequential and highlighting the role of last-window coordination.
++\textit{1) Deadline:} ECC leads SAC--MPC by about $22$~pp in each of the two tighter deadline bins (Fig.~\ref{fig:cond}(a)). Tighter deadlines leave fewer passes before $\te$, making a missed opportunity more consequential and highlighting the role of last-window coordination.
+ 
+-\textit{2) Spin rate and nutation:} The final models are evaluated without retraining on the same $192$ initial conditions with one distribution changed at a time: slower spin ($1.5$--$2.1^{\circ}$/s), faster spin ($2.7$--$3.3^{\circ}$/s), and stronger nutation (spin-axis offset $20$--$40^{\circ}$). ECC maintains its capture-rate advantage in all three conditions, with the largest gain, $29.7$~pp, under faster spin.
++\textit{2) Spin rate and nutation:} The final models are evaluated without retraining on the same $192$ initial conditions with one distribution changed at a time: slower spin ($1.5$--$2.1^{\circ}$/s), faster spin ($2.7$--$3.3^{\circ}$/s), and stronger nutation (spin-axis offset $20$--$40^{\circ}$). ECC maintains its capture-rate advantage in all three conditions, with the largest gain, $27.3$~pp, under faster spin.
+ 
+-The scarcity of opportunities depends jointly on the deadline, the spin period, and the window duration, so capture rate does not vary monotonically with spin rate (Fig.~\ref{fig:cond}(b)). For a given encounter geometry, faster spin shortens the passing window and increases the speed and centripetal acceleration required to follow the port, proportional to $\Omega$ and $\Omega^2$, respectively. At the slowest spins, the period is comparable to or exceeds the deadline, leaving little chance of recovering a missed nominal pass. Under stronger nutation, which increases the departure from the constant-rate prediction \eqref{eq:pred}, ECC's capture rate decreases by only $1.2$~pp (Fig.~\ref{fig:cond}(c)). ECC records no unsafe task in the nominal, faster-spin or stronger-nutation evaluations. Five occur under slower spin, including three runs with the same initial condition and direct entry at the first decision, and two other initial conditions without direct entry. SAC--MPC has two unsafe tasks with slower spin and one with stronger nutation.
++The scarcity of opportunities depends jointly on the deadline, the spin period, and the window duration, so capture rate does not vary monotonically with spin rate (Fig.~\ref{fig:cond}(b)). For a given encounter geometry, faster spin shortens the passing window and increases the speed and centripetal acceleration required to follow the port, proportional to $\Omega$ and $\Omega^2$, respectively. The contrast is particularly pronounced at $3.0$--$3.3^{\circ}$/s, where ECC captures $59.3\%$ of tasks against $29.6\%$ for SAC--MPC. At the slowest spins, the period is comparable to or exceeds the deadline, leaving little chance of recovering a missed nominal pass. Under stronger nutation, which increases the departure from the constant-rate prediction \eqref{eq:pred}, ECC maintains a capture rate of $86.5\%$ (Fig.~\ref{fig:cond}(c)). Unsafe terminations under slower spin, faster spin and stronger nutation number $4$, $1$ and $4$ for ECC and $4$, $0$ and $2$ for SAC--MPC, respectively; other failures are timeouts.
+--- /tmp/v8base/sections/06_conclusion.tex	2026-12-07 06:51:20.000000000 +0000
++++ sections/06_conclusion.tex	2026-12-08 03:53:16.223719310 +0000
+@@ -1,5 +1,5 @@
+ \section{CONCLUSION}\label{sec:conclusion}
+ 
+-This article coordinated long-horizon learned decisions with short-horizon constrained execution in the pre-capture approach to a tumbling noncooperative target. ECC coordinates each decision with the task opportunities that the execution layer predicts and trains the policy on the coordinated closed loop with intervention feedback; RWG makes the approach pace and the encounter timing meaningful decisions for the rotating port. In six-degree-of-freedom simulations of the time-limited task, ECC captured $90.3\%$ of the test tasks against $69.3\%$ for learning-guided MPC with the same execution architecture, and it completed the tasks captured by both $7.0$~s earlier on average at similar propellant use. The gain was largest under tight deadlines and fast spins, where the opportunities are few or short, and ECC maintained its capture-rate advantage under slower and faster spins and stronger nutation outside the training distribution. With a fixed intent, the rotation-synchronized guidance raised the capture rate by $21.9$ percentage points.
++This article coordinated long-horizon learned decisions with short-horizon constrained execution in the pre-capture approach to a tumbling noncooperative target. ECC coordinates each decision with the task opportunities that the execution layer predicts and trains the policy on the coordinated closed loop with intervention feedback; RWG makes the approach pace and the encounter timing meaningful decisions for the rotating port. In six-degree-of-freedom simulations of the time-limited task, ECC captured $87.0\%$ of the test tasks against $69.1\%$ for learning-guided MPC with the same execution architecture, and it completed the tasks captured by both $7.5$~s earlier on average at similar propellant use. The gain was particularly pronounced under tight deadlines and fast spins, where the opportunities are few or short, and ECC maintained its capture-rate advantage under slower and faster spins and stronger nutation outside the training distribution. With a fixed intent, the rotation-synchronized guidance raised the capture rate by $19.8$ percentage points.
+ 
+ Future work will combine the coordination with onboard estimation of the target motion under sensing noise and apply it to other tasks in which learned decisions depend on opportunities that a constrained executor can foresee.

@@ -1,0 +1,153 @@
+{
+ "stage": "formal3",
+ "registry_sha256": "407a747cdfa2bb93179d75a33c9252ad0500226db67c74d092a5c384101e134e",
+ "science_sha": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+ "steps": 6000,
+ "eval_openings": "302000-302191",
+ "runs": {
+  "TRAIN_ECC_V4F_s50": {
+   "config": "ECC_V4F",
+   "display": "ECC v4F (unified rule, fixed re-timing)",
+   "seed": 50,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_ECC_V4F_s50",
+   "model_sha256": "d49c0710fca28dad5eaed51323767882d5ac7382d1340b163f7d6ebd844fa7b5",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_ECC_V4F_s51": {
+   "config": "ECC_V4F",
+   "display": "ECC v4F (unified rule, fixed re-timing)",
+   "seed": 51,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_ECC_V4F_s51",
+   "model_sha256": "163855b37059ebf924cc7f9ee8b6c34d292a3ca17b6a30c876b63c144c16cbbe",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_ECC_V4F_s52": {
+   "config": "ECC_V4F",
+   "display": "ECC v4F (unified rule, fixed re-timing)",
+   "seed": 52,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_ECC_V4F_s52",
+   "model_sha256": "2f7368985c3b1c4a6114e0cbfc29cd28ddf7442859e2ba51952256158c9c3120",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_SAC_MPC_s50": {
+   "config": "SAC_MPC",
+   "display": "SAC-MPC",
+   "seed": 50,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_SAC_MPC_s50",
+   "model_sha256": "fd395fd073a1bc5fad589c307d6ae4e6facd1d2c0e9ed05c0443efef77c8a521",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_SAC_MPC_s51": {
+   "config": "SAC_MPC",
+   "display": "SAC-MPC",
+   "seed": 51,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_SAC_MPC_s51",
+   "model_sha256": "d1051fa2768129c6b82e6ba2b17e4e636d0dd1bc2d29e6a0f5639439fd6f1c41",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_SAC_MPC_s52": {
+   "config": "SAC_MPC",
+   "display": "SAC-MPC",
+   "seed": 52,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_SAC_MPC_s52",
+   "model_sha256": "c3f61081c04ad8bdf02b4bbcde35da8bef89390cb7a2d10c4db0bbe59e72027e",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_TD3_MPC_s50": {
+   "config": "TD3_MPC",
+   "display": "TD3-MPC",
+   "seed": 50,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_TD3_MPC_s50",
+   "model_sha256": "6d85a44b8e8bcebb931e97bc56f1a0a9c1001aab93b23e693170b676297d3290",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_TD3_MPC_s51": {
+   "config": "TD3_MPC",
+   "display": "TD3-MPC",
+   "seed": 51,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_TD3_MPC_s51",
+   "model_sha256": "dc89694a1f1e6abc061ee73501d1323dbd0f1bf4efc39cf88544b7d61595e815",
+   "model_hash_source": "final.zip",
+   "finished": true
+  },
+  "TRAIN_TD3_MPC_s52": {
+   "config": "TD3_MPC",
+   "display": "TD3-MPC",
+   "seed": 52,
+   "git_head": "3e1d3aa205371a99c75b50cf6dd8001e128d2615",
+   "steps": 6000,
+   "location": "B/TRAIN_TD3_MPC_s52",
+   "model_sha256": "4301bb32a74816dd1dd29b14079f49570fa7ef113253eae939e047d6f3df1012",
+   "model_hash_source": "final.zip",
+   "finished": true
+  }
+ },
+ "configs": {
+  "ECC_V4F": {
+   "display": "ECC v4F (unified rule, fixed re-timing)",
+   "algo": "sac",
+   "coordination": true,
+   "correction": true,
+   "long_entry": true,
+   "potential": "opportunity",
+   "geometry": true,
+   "window": true,
+   "role": "round-3 dev C (ROUND3.md section 4): the v4 unified last-window rule and intervention feedback with the round-2 re-timing",
+   "color": "#a04000",
+   "extended_lattice": false,
+   "coord_rule": "window",
+   "launch_lead_s": 48.0,
+   "intervention_cost": 2.0,
+   "retime": "fixed"
+  },
+  "SAC_MPC": {
+   "display": "SAC-MPC",
+   "algo": "sac",
+   "coordination": false,
+   "correction": false,
+   "long_entry": false,
+   "potential": "opportunity",
+   "geometry": true,
+   "window": true,
+   "role": "w/o feedback: the policy's intent is flown as proposed (same executor, network, reward)",
+   "color": "#eb6834",
+   "extended_lattice": false
+  },
+  "TD3_MPC": {
+   "display": "TD3-MPC",
+   "algo": "td3",
+   "coordination": false,
+   "correction": false,
+   "long_entry": false,
+   "potential": "opportunity",
+   "geometry": true,
+   "window": true,
+   "role": "matched deterministic actor-critic baseline (TD3 standard configuration)",
+   "color": "#0072b2",
+   "extended_lattice": false
+  }
+ }
+}

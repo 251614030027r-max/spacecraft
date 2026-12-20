@@ -1,0 +1,5 @@
+# on the machine of /root/autodl-tmp/R4_FINAL (model TRAIN_ECC_R4_s60; use that machine's path to the run directory)
+python -B -m experiments.final traj --entry ECC=/root/autodl-tmp/R4_FINAL/B/TRAIN_ECC_R4_s60 --openings 303000,303006 --output <OUT>/traj --fine
+# on the machine of /root/autodl-tmp/R4_FINAL (model TRAIN_SAC_MPC_R4_s60; use that machine's path to the run directory)
+python -B -m experiments.final traj --entry SAC_MPC=/root/autodl-tmp/R4_FINAL/B/TRAIN_SAC_MPC_R4_s60 --openings 303000,303006 --output <OUT>/traj --fine
+python -B -m experiments.final traj --entry ECC_candidate="/root/autodl-tmp/R4_FINAL/B/TRAIN_ECC_R4_s60" --openings 303035 --output <OUT>/traj --fine
